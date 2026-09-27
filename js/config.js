@@ -1,0 +1,317 @@
+const CFG = {
+  WORLD: {
+    GRAVITY: 1.05,
+  },
+  TERRAIN: {
+    SPACING: 64,
+    POINTS_PER_CHUNK: 10,
+    BASE_Y: 520,
+    FLAT_RADIUS: 460,
+    THICKNESS: 110,
+    FRICTION: 1.05,
+    STATIC_FRICTION: 1.4,
+    GROW_START: 400,
+    GROW_END: 6500,
+    DIFFICULTY_START: 700,
+    DIFFICULTY_END: 50000,
+    MIN_HILL_SCALE: 0.9,
+    MAX_HILL_SCALE: 1.35,
+    AUTHORED_START: 660,
+    AUTHORED_SPACING: 340,
+    BIOME_BLEND: 9000,
+    BIOMES: [
+      {
+        name: 'GREEN HILLS', start: 0,
+        skyTop: '#3f7fd8', skyBottom: '#dff2ff',
+        dirt: '#6d4c30', dirtDeep: '#543924', surface: '#42a850', surfaceEdge: '#80e270',
+        far: '#809ec6', near: '#60a580',
+      },
+      {
+        name: 'RED CANYON', start: 34000,
+        skyTop: '#dc8550', skyBottom: '#f6d6a2',
+        dirt: '#87513a', dirtDeep: '#5d392e', surface: '#c77a45', surfaceEdge: '#f2b867',
+        far: '#c99873', near: '#9e704d',
+      },
+      {
+        name: 'ALPINE PASS', start: 80000,
+        skyTop: '#49678f', skyBottom: '#c7e3ef',
+        dirt: '#566879', dirtDeep: '#3a4958', surface: '#859eaa', surfaceEdge: '#b7d9e3',
+        far: '#8097ad', near: '#617988',
+      },
+    ],
+  },
+  VEHICLES: [
+    {
+      id: 'climber',
+      name: 'Turbo Climber',
+      tagline: 'Balanced 4x4 with reliable climbing traction',
+      icon: '🚙',
+      cost: 0,
+      WIDTH: 104,
+      HEIGHT: 24,
+      WHEEL_R: 14,
+      WHEEL_DRAW_SCALE: 1.25,
+      WHEEL_X: 38,
+      WHEEL_Y: 31,
+      ENGINE_TORQUE: 0.15,
+      REVERSE_TORQUE: 0.22,
+      AIR_TORQUE: 0.16,
+      GROUND_TORQUE: 0.45,
+      AIR_LEVEL_ASSIST: 0.02,
+      PITCH_COMP: 0.09,
+      LEVEL_ASSIST: 0.16,
+      TOP_SPEED: 16.0,
+      TIRE_FRICTION: 1.15,
+      TIRE_STATIC_FRICTION: 1.5,
+      SUSPENSION: { restLength: 8, minLength: 4, maxLength: 13, stiffness: 0.23, damping: 0.095 },
+      THROTTLE_ATTACK: 0.080,
+      THROTTLE_RELEASE: 0.055,
+      BRAKE_ATTACK: 0.065,
+      HEAD: { x: 2, y: -30 },
+      CABIN: { w: 46, h: 26, x: -6, y: -24 },
+      ROOF_HEIGHT: 40,
+      HEAD_GRACE: 0.45,
+      ROLL_ANGLE: 1.75,
+      ROLL_GRACE: 1.0,
+      color: '#ff9100',
+      roofColor: '#ffb020',
+      rimColor: '#ced4e0',
+      sprite: true,
+      stats: { speed: 70, climb: 75, balance: 75 },
+    },
+    {
+      id: 'monster',
+      name: 'Monster Crusher',
+      tagline: 'Giant 36px bouncy tires & massive torque',
+      icon: '🛻',
+      cost: 150,
+      WIDTH: 120,
+      HEIGHT: 28,
+      WHEEL_R: 36,
+      WHEEL_DRAW_SCALE: 1.0,
+      WHEEL_X: 60,
+      WHEEL_Y: 38,
+      CHASSIS_DENSITY: 0.00135,
+      WHEEL_DENSITY: 0.00085,
+      TIRE_RESTITUTION: 0.28,
+      CHASSIS_RESTITUTION: 0.08,
+      ENGINE_TORQUE: 0.44,
+      REVERSE_TORQUE: 0.48,
+      AIR_TORQUE: 0.26,
+      GROUND_TORQUE: 1.80,
+      AIR_LEVEL_ASSIST: 0.026,
+      PITCH_COMP: 0.11,
+      LEVEL_ASSIST: 0.19,
+      TOP_SPEED: 18.5,
+      FORWARD_FORCE: 0.032,
+      REVERSE_FORCE: -0.026,
+      TIRE_FRICTION: 1.45,
+      TIRE_STATIC_FRICTION: 1.85,
+      SUSPENSION: { restLength: 12, minLength: 4, maxLength: 24, stiffness: 0.24, damping: 0.08 },
+      THROTTLE_ATTACK: 0.075,
+      THROTTLE_RELEASE: 0.055,
+      BRAKE_ATTACK: 0.070,
+      HEAD: { x: 4, y: -42 },
+      CABIN: { w: 74, h: 36, x: -2, y: -30 },
+      ROOF_HEIGHT: 50,
+      HEAD_GRACE: 0.50,
+      ROLL_ANGLE: 1.75,
+      ROLL_GRACE: 1.0,
+      color: '#2979ff',
+      roofColor: '#00b0ff',
+      rimColor: '#ffd600',
+      sprite: true,
+      stats: { speed: 84, climb: 99, balance: 89 },
+    },
+    {
+      id: 'buggy',
+      name: 'Dune Buggy',
+      tagline: 'Lightweight speed demon with high air agility',
+      icon: '🏎️',
+      cost: 300,
+      WIDTH: 98,
+      HEIGHT: 20,
+      WHEEL_R: 15,
+      WHEEL_X: 40,
+      WHEEL_Y: 28,
+      ENGINE_TORQUE: 0.17,
+      REVERSE_TORQUE: 0.24,
+      AIR_TORQUE: 0.26,
+      GROUND_TORQUE: 0.40,
+      AIR_LEVEL_ASSIST: 0.018,
+      PITCH_COMP: 0.085,
+      LEVEL_ASSIST: 0.145,
+      TOP_SPEED: 19.5,
+      TIRE_FRICTION: 1.25,
+      TIRE_STATIC_FRICTION: 1.6,
+      SUSPENSION: { restLength: 7, minLength: 3.5, maxLength: 12, stiffness: 0.27, damping: 0.085 },
+      THROTTLE_ATTACK: 0.065,
+      THROTTLE_RELEASE: 0.045,
+      BRAKE_ATTACK: 0.050,
+      HEAD: { x: -2, y: -26 },
+      CABIN: { w: 42, h: 22, x: -4, y: -20 },
+      ROOF_HEIGHT: 33,
+      HEAD_GRACE: 0.42,
+      ROLL_ANGLE: 1.75,
+      ROLL_GRACE: 1.0,
+      color: '#00e676',
+      roofColor: '#69f0ae',
+      rimColor: '#263238',
+      sprite: false,
+      stats: { speed: 95, climb: 65, balance: 80 },
+    },
+    {
+      id: 'moto',
+      name: 'Motocross Pro',
+      tagline: 'Ultra agile 2-wheeler for insane flips',
+      icon: '🏍️',
+      cost: 450,
+      WIDTH: 76,
+      HEIGHT: 18,
+      WHEEL_R: 15,
+      WHEEL_X: 30,
+      WHEEL_Y: 26,
+      ENGINE_TORQUE: 0.16,
+      REVERSE_TORQUE: 0.21,
+      AIR_TORQUE: 0.34,
+      GROUND_TORQUE: 0.18,
+      AIR_LEVEL_ASSIST: 0.015,
+      PITCH_COMP: 0.075,
+      LEVEL_ASSIST: 0.13,
+      TOP_SPEED: 18.0,
+      TIRE_FRICTION: 1.30,
+      TIRE_STATIC_FRICTION: 1.6,
+      SUSPENSION: { restLength: 8, minLength: 4, maxLength: 13, stiffness: 0.29, damping: 0.080 },
+      THROTTLE_ATTACK: 0.070,
+      THROTTLE_RELEASE: 0.050,
+      BRAKE_ATTACK: 0.055,
+      HEAD: { x: -4, y: -28 },
+      CABIN: { w: 26, h: 18, x: 0, y: -16 },
+      ROOF_HEIGHT: 27,
+      HEAD_GRACE: 0.40,
+      ROLL_ANGLE: 1.75,
+      ROLL_GRACE: 0.9,
+      color: '#ff1744',
+      roofColor: '#ff5252',
+      rimColor: '#fafafa',
+      sprite: false,
+      stats: { speed: 85, climb: 80, balance: 95 },
+    },
+  ],
+  MONSTER_SKINS: [
+    { id: 'orange', name: 'Blaze Orange', color: '#ff6d00', icon: '🟠', row: 0, col: 0, cost: 0 },
+    { id: 'red', name: 'Crimson Fury', color: '#ff1744', icon: '🔴', row: 0, col: 1, cost: 0 },
+    { id: 'blue', name: 'Lightning Blue', color: '#2979ff', icon: '🔵', row: 0, col: 2, cost: 0 },
+    { id: 'green', name: 'Venom Green', color: '#00e676', icon: '🟢', row: 1, col: 0, cost: 40 },
+    { id: 'gold', name: 'Golden Tiger', color: '#ffd600', icon: '🟡', row: 1, col: 1, cost: 60 },
+    { id: 'black', name: 'Shadow Stealth', color: '#212121', icon: '⚫', row: 1, col: 2, cost: 80 },
+    { id: 'white', name: 'Arctic Phantom', color: '#eceff1', icon: '⚪', row: 2, col: 0, cost: 100 },
+    { id: 'purple', name: 'Purple Nitro', color: '#aa00ff', icon: '🟣', row: 2, col: 1, cost: 120 },
+    { id: 'cyan', name: 'Cyber Cyan', color: '#00e5ff', icon: '🩵', row: 2, col: 2, cost: 150 },
+  ],
+  getMonsterSkin(id) {
+    const s = this.MONSTER_SKINS.find((item) => item.id === id);
+    return s || this.MONSTER_SKINS[0];
+  },
+  getVehicle(id) {
+    const v = this.VEHICLES.find((item) => item.id === id);
+    return v || this.VEHICLES[0];
+  },
+  CAR: {
+    WIDTH: 104,
+    HEIGHT: 24,
+    WHEEL_R: 14,
+    WHEEL_DRAW_SCALE: 1.25,
+    WHEEL_X: 38,
+    WHEEL_Y: 31,
+    ENGINE_TORQUE: 0.15,
+    REVERSE_TORQUE: 0.22,
+    AIR_TORQUE: 0.16,
+    GROUND_TORQUE: 0.45,
+    AIR_LEVEL_ASSIST: 0.02,
+    PITCH_COMP: 0.09,
+    LEVEL_ASSIST: 0.16,
+    TOP_SPEED: 16,
+    TIRE_FRICTION: 1.15,
+    TIRE_STATIC_FRICTION: 1.5,
+    SUSPENSION: { restLength: 8, minLength: 4, maxLength: 13, stiffness: 0.23, damping: 0.095 },
+    THROTTLE_ATTACK: 0.080,
+    THROTTLE_RELEASE: 0.055,
+    BRAKE_ATTACK: 0.065,
+    HEAD: { x: 2, y: -30 },
+    CABIN: { w: 46, h: 26, x: -6, y: -24 },
+    ROOF_HEIGHT: 40,
+    HEAD_GRACE: 0.45,
+    ROLL_ANGLE: 1.75,
+    ROLL_GRACE: 1.0,
+    ROOF_MARGIN: 10,
+    FALL_MARGIN: 600,
+  },
+  FUEL: {
+    START: 100,
+    MAX: 100,
+    DRAIN_DRIVE: 2.3,
+    DRAIN_IDLE: 0.35,
+    CAN_AMOUNT: 32,
+    STOP_TIME: 2.0,
+  },
+  PHYSICS: {
+    STEP: 1000 / 60,
+    MAX_STEPS: 5,
+  },
+  CAMERA: {
+    FOLLOW_X: 0.075,
+    FOLLOW_Y: 0.05,
+    LOOKAHEAD: 0.35,
+    Y_OFFSET: -60,
+    MIN_ZOOM: 0.9,
+    MAX_ZOOM: 1.0,
+  },
+  COLLECT: {
+    COIN_R: 13,
+    FUEL_R: 15,
+    COIN_SCORE: 10,
+  },
+  SCORE: {
+    DIST_DIV: 1,
+  },
+};
+
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(a, b, x) {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function hash1(i) {
+  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+function valueNoise(p, seed) {
+  const i0 = Math.floor(p);
+  const f = p - i0;
+  const s = f * f * (3 - 2 * f);
+  const a = hash1(i0 + seed * 57.13);
+  const b = hash1(i0 + 1 + seed * 57.13);
+  return a * (1 - s) + b * s;
+}
+
+function stepFixed(accumulatorState, dt, step, maxSteps, callback) {
+  accumulatorState.value += clamp(dt, 0, 80);
+  let steps = 0;
+  while (accumulatorState.value >= step && steps < maxSteps) {
+    callback(step / 1000);
+    accumulatorState.value -= step;
+    steps++;
+  }
+  return steps;
+}
+
+const GameEvents = {
+  _h: {},
+  on(type, fn) { (this._h[type] = this._h[type] || []).push(fn); },
+  emit(type, data) {
+    const list = this._h[type];
+    if (list) for (const fn of list) fn(data);
+  },
+};

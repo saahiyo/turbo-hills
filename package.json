@@ -1,0 +1,14 @@
+{
+  "name": "turbo-hills",
+  "version": "1.0.0",
+  "description": "Turbo Hills - a 2D hill climb car game built with p5.js and Matter.js",
+  "private": true,
+  "scripts": {
+    "test": "node test/sim-test.js && node test/drive-test.js && node test/browser-test.js",
+    "start": "npx serve ."
+  },
+  "devDependencies": {
+    "matter-js": "^0.20.0",
+    "puppeteer-core": "^25.12.0"
+  }
+}
