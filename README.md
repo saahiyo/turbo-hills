@@ -1,0 +1,81 @@
+# Turbo Hills — 2D Car Game
+
+A high-grade side-view hill-climb car game built with **HTML + CSS + vanilla JavaScript**,
+using **p5.js** for rendering and **Matter.js** for physics. No build step required.
+
+## Run it
+
+Any static server works (CDN scripts require network access):
+
+```bash
+# option A — Python
+python -m http.server 8000
+
+# option B — Node
+npx serve .
+```
+
+Then open <http://localhost:8000>. (Opening `index.html` directly also works in most browsers.)
+
+## Controls
+
+| Key | Action |
+|---|---|
+| ↑ / W | Accelerate |
+| ↓ / S | Brake / Reverse |
+| ← → / A D | Tilt in the air |
+| P / Esc | Pause |
+| M | Mute / unmute |
+| R | Restart |
+| Enter | Start / retry |
+
+Phone-sized touch layouts get on-screen buttons automatically; larger screens use keyboard controls.
+
+## Gameplay
+
+- Drive right over procedurally generated, endlessly scrolling terrain
+- Terrain starts gently and grows rougher over distance, passing through green hills, red canyon, and alpine biomes
+- Collect 🪙 coins (+10 score each) and ⛽ fuel cans
+- Fuel drains while driving — run dry and you're stuck
+- If the driver's head touches the ground → **WRECKED!**
+- Score = 10 points per coin plus one point per metre; best score is saved in `localStorage`
+- Coins persist in your wallet; spend them in the garage to unlock new vehicles and upgrade engine, fuel tank, and suspension
+
+## Vehicles & Custom Paint Jobs
+
+- 🚙 **Turbo Climber (Default - Free)**: Balanced 4x4 with reliable climbing traction.
+- 🛻 **Monster Crusher (150 🪙)**: Giant 24px bouncy tires, massive hill climb torque, and long-travel suspension. Includes **9 selectable pixel-art paint skins** (Blaze Orange, Crimson Fury, Lightning Blue, Venom Green, Golden Tiger, Shadow Stealth, Arctic Phantom, Purple Nitro, and Cyber Cyan)!
+- 🏎️ **Dune Buggy (300 🪙)**: Lightweight speed racer with high air agility and downforce spoiler.
+- 🏍️ **Motocross Pro (450 🪙)**: Ultra-agile 2-wheeler designed for insane air flips and stunts.
+
+## Project layout
+
+```
+index.html        page shell, HUD & menus, CDN imports
+css/style.css     glassmorphism HUD, overlays, touch controls
+js/config.js      tuning constants, math utils, event bus
+js/terrain.js     seeded infinite terrain + coin/fuel spawner
+js/car.js         chassis, wheels, suspension, crash detection
+js/game.js        state machine, HUD, WebAudio sounds
+js/sketch.js      p5 loop, camera, parallax rendering, particles
+assets/           custom pixel-art car body and wheel sprites
+test/sim-test.js  physics + DOM-id validation (npm test)
+test/drive-test.js multi-seed full-throttle driving validation
+```
+
+## Tests
+
+```bash
+npm install
+npm test
+```
+
+Simulates the game headlessly in Matter.js:
+
+- terrain purity, flat spawn, chunk rebuild continuity, no impassable walls
+- throttle driving: distance, upright ride, ground clearance, no false crashes
+- reverse: capped speed, stable (no flip), no crash
+- drop test: lands upright and settles
+- flip test: upside-down car triggers crash detection after grace
+- pickups spawn in chunks; every DOM id referenced by JS exists in the HTML
+- 5 terrain seeds x 40s full throttle: must cover >4km, never flip or crash
