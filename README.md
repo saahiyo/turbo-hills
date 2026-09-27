@@ -1,7 +1,12 @@
-# Turbo Hills — 2D Car Game
+# Turbo Hills — 2D Arcade Car Game
 
-A high-grade side-view hill-climb car game built with **HTML + CSS + vanilla JavaScript**,
-using **p5.js** for rendering and **Matter.js** for physics. No build step required.
+> A physics-driven side-view hill-climb arcade racer built with **HTML5 Canvas, vanilla JavaScript, p5.js, and Matter.js**. No build step required.
+
+![Turbo Hills Gameplay Preview](assets/preview-gameplay.png)
+
+<p align="center">
+  <img src="assets/preview-garage.png" alt="Garage Showroom Preview" width="100%">
+</p>
 
 ## Run it
 
@@ -51,16 +56,17 @@ Phone-sized touch layouts get on-screen buttons automatically; larger screens us
 ## Project layout
 
 ```
-index.html        page shell, HUD & menus, CDN imports
-css/style.css     glassmorphism HUD, overlays, touch controls
-js/config.js      tuning constants, math utils, event bus
-js/terrain.js     seeded infinite terrain + coin/fuel spawner
-js/car.js         chassis, wheels, suspension, crash detection
-js/game.js        state machine, HUD, WebAudio sounds
-js/sketch.js      p5 loop, camera, parallax rendering, particles
-assets/           custom pixel-art car body and wheel sprites
-test/sim-test.js  physics + DOM-id validation (npm test)
-test/drive-test.js multi-seed full-throttle driving validation
+index.html          page shell, HUD & menus, CDN imports
+css/style.css       2D arcade HUD, telemetry plates, overlays, touch controls
+js/config.js        tuning constants, math utils, event bus
+js/terrain.js       seeded infinite terrain + coin/fuel spawner
+js/car.js           chassis, wheels, suspension, crash detection
+js/game.js          state machine, HUD, WebAudio sounds
+js/sketch.js        p5 loop, camera, parallax rendering, particles
+assets/             car & terrain sprites, sound effects, preview screenshots
+test/sim-test.js    physics + DOM-id validation (npm test)
+test/drive-test.js  multi-seed full-throttle driving validation
+test/browser-test.js headless browser logic & audio validation
 ```
 
 ## Tests
