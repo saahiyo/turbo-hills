@@ -41,8 +41,9 @@ Phone-sized touch layouts get on-screen buttons automatically; larger screens us
 - Drive right over procedurally generated, endlessly scrolling terrain
 - Terrain starts gently and grows rougher over distance, passing through green hills, red canyon, and alpine biomes
 - Collect 🪙 coins (+10 score each) and ⛽ fuel cans
-- Fuel drains while driving — run dry and you're stuck
-- If the driver's head touches the ground → **WRECKED!**
+- Fuel burns fast under throttle: a full tank is ~25s of pedal, and the cans you drive over between two of them give back slightly less than you burned — so a flat-out run ends dry around 1–2km unless you feather the throttle or upgrade the tank
+- Fuel cans get scarcer the further you get (every 4th terrain chunk early, every 5th past 3km), so long runs need throttle discipline
+- If the driver's head touches the ground → **WRECKED!**; coast to a stop on an empty tank → **OUT OF FUEL!**
 - Score = 10 points per coin plus one point per metre; best score is saved in `localStorage`
 - Coins persist in your wallet; spend them in the garage to unlock new vehicles and upgrade engine, fuel tank, and suspension
 
@@ -84,4 +85,5 @@ Simulates the game headlessly in Matter.js:
 - drop test: lands upright and settles
 - flip test: upside-down car triggers crash detection after grace
 - pickups spawn in chunks; every DOM id referenced by JS exists in the HTML
+- fuel economy: tank burn rate, can cadence vs burn rate per gap, projected dry distance, idle vs throttle burn
 - 5 terrain seeds x 40s full throttle: must cover >4km, never flip or crash

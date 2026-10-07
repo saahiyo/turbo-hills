@@ -1,41 +1,44 @@
 const CFG = {
   WORLD: {
     GRAVITY: 1.05,
+    PX_PER_M: 50, // world scale: 50px = 1m (distance readout, km/h, fuel ramp)
   },
   TERRAIN: {
+    // A 64px collision cadence keeps fuel/coin chunk timing stable while the
+    // wider wavelengths below make each contact point part of one smooth hill.
     SPACING: 64,
     POINTS_PER_CHUNK: 10,
     BASE_Y: 520,
-    FLAT_RADIUS: 460,
+    FLAT_RADIUS: 520,
     THICKNESS: 110,
     FRICTION: 1.05,
     STATIC_FRICTION: 1.4,
-    GROW_START: 400,
-    GROW_END: 6500,
-    DIFFICULTY_START: 700,
-    DIFFICULTY_END: 50000,
-    MIN_HILL_SCALE: 0.9,
-    MAX_HILL_SCALE: 1.35,
+    GROW_START: 520,
+    GROW_END: 9000,
+    DIFFICULTY_START: 1200,
+    DIFFICULTY_END: 52000,
+    MIN_HILL_SCALE: 0.82,
+    MAX_HILL_SCALE: 1.45,
     AUTHORED_START: 660,
-    AUTHORED_SPACING: 340,
+    AUTHORED_SPACING: 760,
     BIOME_BLEND: 9000,
     BIOMES: [
       {
         name: 'GREEN HILLS', start: 0,
-        skyTop: '#3f7fd8', skyBottom: '#dff2ff',
-        dirt: '#6d4c30', dirtDeep: '#543924', surface: '#42a850', surfaceEdge: '#80e270',
-        far: '#809ec6', near: '#60a580',
+         skyTop: '#5b93c9', skyBottom: '#f4ead0',
+         dirt: '#8a5a33', dirtDeep: '#4e3421', surface: '#3f9e4d', surfaceEdge: '#b5e61d', surfaceDeep: '#1d6b31',
+         far: '#789c9a', near: '#4f8060',
       },
       {
         name: 'RED CANYON', start: 34000,
         skyTop: '#dc8550', skyBottom: '#f6d6a2',
-        dirt: '#87513a', dirtDeep: '#5d392e', surface: '#c77a45', surfaceEdge: '#f2b867',
+        dirt: '#87513a', dirtDeep: '#5d392e', surface: '#c77a45', surfaceEdge: '#f2b867', surfaceDeep: '#93491f',
         far: '#c99873', near: '#9e704d',
       },
       {
         name: 'ALPINE PASS', start: 80000,
         skyTop: '#49678f', skyBottom: '#c7e3ef',
-        dirt: '#566879', dirtDeep: '#3a4958', surface: '#859eaa', surfaceEdge: '#b7d9e3',
+        dirt: '#566879', dirtDeep: '#3a4958', surface: '#859eaa', surfaceEdge: '#b7d9e3', surfaceDeep: '#4d6572',
         far: '#8097ad', near: '#617988',
       },
     ],
@@ -63,16 +66,16 @@ const CFG = {
       TOP_SPEED: 16.0,
       TIRE_FRICTION: 1.15,
       TIRE_STATIC_FRICTION: 1.5,
-      SUSPENSION: { restLength: 8, minLength: 4, maxLength: 13, stiffness: 0.23, damping: 0.095 },
+      SUSPENSION: { restLength: 10, minLength: 3, maxLength: 17, stiffness: 0.26, damping: 0.075 },
       THROTTLE_ATTACK: 0.080,
       THROTTLE_RELEASE: 0.055,
       BRAKE_ATTACK: 0.065,
       HEAD: { x: 2, y: -30 },
       CABIN: { w: 46, h: 26, x: -6, y: -24 },
       ROOF_HEIGHT: 40,
-      HEAD_GRACE: 0.45,
-      ROLL_ANGLE: 1.75,
-      ROLL_GRACE: 1.0,
+      HEAD_GRACE: 0.60,
+      ROLL_ANGLE: 2.20,
+      ROLL_GRACE: 1.5,
       color: '#ff9100',
       roofColor: '#ffb020',
       rimColor: '#ced4e0',
@@ -107,16 +110,16 @@ const CFG = {
       REVERSE_FORCE: -0.026,
       TIRE_FRICTION: 1.45,
       TIRE_STATIC_FRICTION: 1.85,
-      SUSPENSION: { restLength: 12, minLength: 4, maxLength: 24, stiffness: 0.24, damping: 0.08 },
+      SUSPENSION: { restLength: 15, minLength: 3, maxLength: 30, stiffness: 0.27, damping: 0.065 },
       THROTTLE_ATTACK: 0.075,
       THROTTLE_RELEASE: 0.055,
       BRAKE_ATTACK: 0.070,
       HEAD: { x: 4, y: -42 },
       CABIN: { w: 74, h: 36, x: -2, y: -30 },
       ROOF_HEIGHT: 50,
-      HEAD_GRACE: 0.50,
-      ROLL_ANGLE: 1.75,
-      ROLL_GRACE: 1.0,
+      HEAD_GRACE: 0.65,
+      ROLL_ANGLE: 2.20,
+      ROLL_GRACE: 1.5,
       color: '#2979ff',
       roofColor: '#00b0ff',
       rimColor: '#ffd600',
@@ -144,16 +147,16 @@ const CFG = {
       TOP_SPEED: 19.5,
       TIRE_FRICTION: 1.25,
       TIRE_STATIC_FRICTION: 1.6,
-      SUSPENSION: { restLength: 7, minLength: 3.5, maxLength: 12, stiffness: 0.27, damping: 0.085 },
+      SUSPENSION: { restLength: 9, minLength: 2.5, maxLength: 16, stiffness: 0.30, damping: 0.070 },
       THROTTLE_ATTACK: 0.065,
       THROTTLE_RELEASE: 0.045,
       BRAKE_ATTACK: 0.050,
       HEAD: { x: -2, y: -26 },
       CABIN: { w: 42, h: 22, x: -4, y: -20 },
       ROOF_HEIGHT: 33,
-      HEAD_GRACE: 0.42,
-      ROLL_ANGLE: 1.75,
-      ROLL_GRACE: 1.0,
+      HEAD_GRACE: 0.57,
+      ROLL_ANGLE: 2.20,
+      ROLL_GRACE: 1.5,
       color: '#00e676',
       roofColor: '#69f0ae',
       rimColor: '#263238',
@@ -181,16 +184,16 @@ const CFG = {
       TOP_SPEED: 18.0,
       TIRE_FRICTION: 1.30,
       TIRE_STATIC_FRICTION: 1.6,
-      SUSPENSION: { restLength: 8, minLength: 4, maxLength: 13, stiffness: 0.29, damping: 0.080 },
+      SUSPENSION: { restLength: 10, minLength: 3, maxLength: 17, stiffness: 0.32, damping: 0.065 },
       THROTTLE_ATTACK: 0.070,
       THROTTLE_RELEASE: 0.050,
       BRAKE_ATTACK: 0.055,
       HEAD: { x: -4, y: -28 },
       CABIN: { w: 26, h: 18, x: 0, y: -16 },
       ROOF_HEIGHT: 27,
-      HEAD_GRACE: 0.40,
-      ROLL_ANGLE: 1.75,
-      ROLL_GRACE: 0.9,
+      HEAD_GRACE: 0.55,
+      ROLL_ANGLE: 2.20,
+      ROLL_GRACE: 1.4,
       color: '#ff1744',
       roofColor: '#ff5252',
       rimColor: '#fafafa',
@@ -234,26 +237,67 @@ const CFG = {
     TOP_SPEED: 16,
     TIRE_FRICTION: 1.15,
     TIRE_STATIC_FRICTION: 1.5,
-    SUSPENSION: { restLength: 8, minLength: 4, maxLength: 13, stiffness: 0.23, damping: 0.095 },
+    SUSPENSION: { restLength: 10, minLength: 3, maxLength: 17, stiffness: 0.26, damping: 0.075 },
     THROTTLE_ATTACK: 0.080,
     THROTTLE_RELEASE: 0.055,
     BRAKE_ATTACK: 0.065,
     HEAD: { x: 2, y: -30 },
     CABIN: { w: 46, h: 26, x: -6, y: -24 },
     ROOF_HEIGHT: 40,
-    HEAD_GRACE: 0.45,
-    ROLL_ANGLE: 1.75,
-    ROLL_GRACE: 1.0,
+    HEAD_GRACE: 0.60,
+    ROLL_ANGLE: 2.20,
+    ROLL_GRACE: 1.5,
     ROOF_MARGIN: 10,
     FALL_MARGIN: 600,
   },
   FUEL: {
     START: 100,
     MAX: 100,
-    DRAIN_DRIVE: 2.3,
-    DRAIN_IDLE: 0.35,
-    CAN_AMOUNT: 32,
-    STOP_TIME: 2.0,
+    DRAIN_DRIVE: 4.0, // units burned per second at full throttle (~25s per tank)
+    DRAIN_IDLE: 0.55, // units burned per second while coasting or braking
+    CAN_AMOUNT: 20,   // units restored by one collected can
+    TANK_PER_LEVEL: 20, // extra tank capacity per garage upgrade level
+    STOP_TIME: 2.0,   // seconds stopped on an empty tank before 'OUT OF FUEL'
+    LOW_FRACTION: 0.25, // gauge + warning threshold (fraction of tank)
+    REARM_FRACTION: 0.6, // how full the tank must get before LOW can warn again
+    ETA_WARN_SECONDS: 5, // warn early when full-throttle drain reaches the low line in ~this many seconds
+
+    /* Cans thin out the further you drive, so a full-throttle run can never
+     * be sustained forever: at ~12.5m/s the climber burns more between two
+     * cans than one can refills, which is what makes fuel a real limit.
+     *   from   - distance in metres where this band starts
+     *   every  - spawn slot is every N terrain chunks
+     *   phase  - chunk remainder that carries the slot
+     *   chance - odds the slot actually spawns a can               */
+    SPAWN: [
+      { from: 0, every: 4, phase: 2, chance: 0.75 },
+      { from: 3000, every: 4, phase: 2, chance: 0.70 },
+    ],
+  },
+  NITRO: {
+    MAX: 100,          // meter size
+    DRAIN: 30,         // per second while boosting (~3.3s of burn from full)
+    REGEN_GROUND: 6,   // per second while grounded (not boosting) - slow on
+    REGEN_AIR: 2.5,    // purpose: the meter is meant to be earned, not idled
+    COIN_REFILL: 3,    // bonus nitro per coin collected
+    STUNT_REFILL: 16,  // bonus nitro per stunt, multiplied by the combo
+    BOOST_TOP_MULT: 1.75, // top-speed multiplier while boosting
+    MIN_TO_FIRE: 8,    // need at least this much to start a boost
+    POWER: 0.017,      // directional thrust force (absolute, tuned vs wheel drive force)
+    PITCH_DAMPING: 0.06,  // extra angular-velocity damping while boosting
+    SHAKE: 3.4,        // camera shake floor while boosting
+    INVERT_GRACE: 0.8, // seconds upside-down near ground before crash
+  },
+  STUNTS: {
+    FLIP_SCORE: 500,
+    AIR_SCORE_PER_SEC: 150,
+    WHEELIE_SCORE: 200,
+    STOPPIE_SCORE: 250,
+    CLEAN_LANDING_SCORE: 100, // both wheels, upright, hard-enough air
+    CLEAN_LANDING_MIN_AIR: 0.7,
+    COMBO_WINDOW: 2.2,  // seconds after landing during which next air keeps combo alive
+    COMBO_STEP: 0.5,    // +0.5x per chained air (2nd air = 1.5x, 3rd = 2x, ...)
+    COMBO_MAX: 4.0,
   },
   PHYSICS: {
     STEP: 1000 / 60,
@@ -263,9 +307,11 @@ const CFG = {
     FOLLOW_X: 0.075,
     FOLLOW_Y: 0.05,
     LOOKAHEAD: 0.35,
-    Y_OFFSET: -60,
-    MIN_ZOOM: 0.9,
+    Y_OFFSET: -75,
+    MIN_ZOOM: 0.80,
     MAX_ZOOM: 1.0,
+    AIR_ZOOM_OUT: 0.12, // extra zoom-out factor at the top of a jump
+    AIR_LIFT: 70,      // px the camera rises while the car is climbing
   },
   COLLECT: {
     COIN_R: 13,

@@ -150,6 +150,10 @@ class SoundFX {
   }
 
   updateEngine(speed, throttle) {
+    let boosting = false;
+    try { boosting = !!(typeof window !== 'undefined' && window.Cargame && window.Cargame.getNitro && window.Cargame.getNitro().active); } catch (e) {}
+    if (typeof throttle === 'number') throttle = Math.max(throttle, boosting ? 1 : 0);
+    else if (boosting) throttle = 1;
     const t = this.ctx ? this.ctx.currentTime : 0;
     const v = (typeof Game !== 'undefined' && Game.selectedVehicle) ? Game.selectedVehicle : 'climber';
     const sampleEngine = this.setupEngineSource(v);
@@ -159,7 +163,7 @@ class SoundFX {
       const absSpeed = Math.abs(speed);
       const targetGain = this.muted ? 0 : (throttle ? (isTruck ? 0.38 : 0.32) : (isTruck ? 0.14 : 0.10));
       const baseRate = isTruck ? 0.75 : 0.88;
-      const rate = baseRate + clamp(absSpeed, 0, 90) * 0.012 + (throttle ? 0.28 : 0);
+      const rate = baseRate + clamp(absSpeed, 0, 90) * 0.012 + (throttle ? 0.28 : 0) + (boosting ? 0.25 : 0);
       const cutoff = (isTruck ? 800 : 1100) + clamp(absSpeed, 0, 90) * 40 + (throttle ? 900 : 0);
 
       this.engineGain.gain.setTargetAtTime(targetGain, t, 0.06);
@@ -172,7 +176,7 @@ class SoundFX {
 
     if (!this.engine) return;
     const g = this.muted ? 0 : (throttle ? 0.075 : 0.03);
-    const f = 52 + clamp(speed, 0, 80) * 2.4 + (throttle ? 26 : 0);
+    const f = 52 + clamp(speed, 0, 80) * 2.4 + (throttle ? 26 : 0) + (boosting ? 30 : 0);
     this.engine.gain.gain.setTargetAtTime(g, t, 0.08);
     this.engine.osc.frequency.setTargetAtTime(f, t, 0.06);
     this.engine.lp.frequency.setTargetAtTime(500 + speed * 18, t, 0.1);
@@ -347,21 +351,28 @@ const Game = {
   },
 
   init() {
-    try { this.best = parseInt(localStorage.getItem('turbohills_best') || '0', 10) || 0; } catch (e) {}
+    try {
+      const storedBest = Number.parseInt(localStorage.getItem('turbohills_best') || '0', 10);
+      this.best = Number.isFinite(storedBest) && storedBest >= 0 ? storedBest : 0;
+    } catch (e) { this.best = 0; }
     try {
       const save = JSON.parse(localStorage.getItem('turbohills_save_v1') || '{}');
       this.wallet = Math.max(0, Math.floor(Number(save.wallet) || 0));
       for (const key of Object.keys(this.upgrades)) {
         this.upgrades[key] = clamp(Math.floor(Number(save.upgrades && save.upgrades[key]) || 0), 0, 3);
       }
+      const validVehicles = ['climber', 'monster', 'buggy', 'moto'];
       if (Array.isArray(save.unlockedVehicles) && save.unlockedVehicles.length) {
-        this.unlockedVehicles = save.unlockedVehicles;
+        this.unlockedVehicles = [...new Set(save.unlockedVehicles.filter((id) => validVehicles.includes(id)))];
+        if (!this.unlockedVehicles.includes('climber')) this.unlockedVehicles.unshift('climber');
       }
       if (save.selectedVehicle && this.unlockedVehicles.includes(save.selectedVehicle)) {
         this.selectedVehicle = save.selectedVehicle;
       }
+      const validSkins = ['orange', 'red', 'blue', 'green', 'purple'];
       if (Array.isArray(save.unlockedMonsterSkins) && save.unlockedMonsterSkins.length) {
-        this.unlockedMonsterSkins = save.unlockedMonsterSkins;
+        this.unlockedMonsterSkins = [...new Set(save.unlockedMonsterSkins.filter((id) => validSkins.includes(id)))];
+        if (!this.unlockedMonsterSkins.includes('orange')) this.unlockedMonsterSkins.unshift('orange');
       }
       if (save.selectedMonsterSkin && this.unlockedMonsterSkins.includes(save.selectedMonsterSkin)) {
         this.selectedMonsterSkin = save.selectedMonsterSkin;
@@ -404,6 +415,12 @@ const Game = {
     $('btn-menu').addEventListener('click', () => this.tap(() => window.Cargame.toMenu()));
     $('btn-resume').addEventListener('click', () => this.tap(() => window.Cargame.resume()));
     $('btn-quit').addEventListener('click', () => this.tap(() => window.Cargame.toMenu()));
+    const pauseButton = $('btn-pause');
+    if (pauseButton) pauseButton.addEventListener('click', () => this.tap(() => {
+      if (this.state === 'playing') this.setScreen('pause');
+    }));
+    const muteButton = $('btn-mute');
+    if (muteButton) muteButton.addEventListener('click', () => this.tap(() => this.toggleMute()));
 
     // Garage tabs
     $('tab-vehicles').addEventListener('click', () => this.switchGarageTab('vehicles'));
@@ -682,19 +699,19 @@ const Game = {
     const bind = (id, flag) => {
       const el = document.getElementById(id);
       if (!el) return;
-      const on = (e) => { e.preventDefault(); window.Cargame.touch[flag] = true; };
+      const on = (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} window.Cargame.touch[flag] = true; };
       const off = (e) => { e.preventDefault(); window.Cargame.touch[flag] = false; };
-      el.addEventListener('touchstart', on, { passive: false });
-      el.addEventListener('touchend', off, { passive: false });
-      el.addEventListener('touchcancel', off, { passive: false });
-      el.addEventListener('mousedown', on);
-      el.addEventListener('mouseup', off);
-      el.addEventListener('mouseleave', off);
+      el.addEventListener('pointerdown', on, { passive: false });
+      el.addEventListener('pointerup', off, { passive: false });
+      el.addEventListener('pointercancel', off, { passive: false });
+      el.addEventListener('lostpointercapture', off, { passive: false });
+      el.addEventListener('pointerleave', off, { passive: false });
     };
     bind('btn-gas', 'gas');
     bind('btn-brake', 'brake');
     bind('btn-tilt-back', 'left');
     bind('btn-tilt-fwd', 'right');
+    bind('btn-boost', 'boost');
     const pause = document.getElementById('btn-pause-touch');
     if (pause) {
       pause.addEventListener('click', (e) => {
@@ -715,6 +732,15 @@ const Game = {
       else if (mq.addListener) mq.addListener(onChange);
     }
     window.addEventListener('touchstart', onChange, { passive: true });
+    window.addEventListener('pointerup', () => {
+      if (window.Cargame && window.Cargame.touch) {
+        window.Cargame.touch.gas = false;
+        window.Cargame.touch.brake = false;
+        window.Cargame.touch.left = false;
+        window.Cargame.touch.right = false;
+        window.Cargame.touch.boost = false;
+      }
+    }, { passive: true });
     this.syncTouchControls();
   },
 
@@ -735,7 +761,29 @@ const Game = {
     if (name === 'pause') document.getElementById('screen-pause').classList.remove('hidden');
     if (name === 'over') document.getElementById('screen-over').classList.remove('hidden');
     this.state = ({ menu: 'menu', garage: 'garage', pause: 'paused', play: 'playing', over: 'over' })[name];
+    if (name === 'menu' || name === 'garage' || name === 'pause' || name === 'over') this.sound.silenceEngine();
+    if (name === 'play') this.sound.resume();
+    this.updateAudioButtons();
     this.syncTouchControls();
+  },
+
+  toggleMute() {
+    this.sound.ensure();
+    const muted = this.sound.toggleMute();
+    this.updateAudioButtons();
+    if (this.state !== 'menu') this.toast(muted ? 'SOUND OFF' : 'SOUND ON');
+    return muted;
+  },
+
+  updateAudioButtons() {
+    const button = document.getElementById('btn-mute');
+    if (!button) return;
+    const muted = !!this.sound.muted;
+    button.classList.toggle('is-muted', muted);
+    button.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    button.title = muted ? 'Unmute sound (M)' : 'Mute sound (M)';
+    const label = button.querySelector('span');
+    if (label) label.textContent = muted ? 'MUTED' : 'SOUND';
   },
 
   setText(id, value) {
@@ -766,17 +814,64 @@ const Game = {
     this.setText('hud-score', d.score);
     if (d.biome) this.setText('hud-biome', d.biome);
     this.setText('hud-speed', Math.max(0, Math.round(d.speed)));
+    const distanceEl = document.getElementById('hud-distance');
+    const coinsEl = document.getElementById('hud-coins');
+    const scoreEl = document.getElementById('hud-score');
+    if (distanceEl) distanceEl.parentElement.setAttribute('aria-label', `${dist} metres`);
+    if (coinsEl) coinsEl.parentElement.setAttribute('aria-label', `${d.coins} coins`);
+    if (scoreEl) scoreEl.parentElement.setAttribute('aria-label', `${d.score} points`);
     const fill = document.getElementById('fuel-fill');
     const pct = clamp(d.fuelPercent == null ? d.fuel : d.fuelPercent, 0, 100);
+    const lowPct = CFG.FUEL.LOW_FRACTION * 100;
     this.setText('fuel-value', Math.round(pct) + '%');
     if (fill) {
       fill.style.width = pct + '%';
-      fill.classList.toggle('low', pct < 25);
+      fill.classList.toggle('low', pct < lowPct);
     }
+    const fuelBar = document.querySelector('.fuel-bar');
+    if (fuelBar) fuelBar.setAttribute('aria-valuenow', String(Math.round(pct)));
     const wrap = document.querySelector('.fuel-wrap');
-    if (wrap) wrap.classList.toggle('danger', pct < 25);
+    if (wrap) wrap.classList.toggle('danger', pct < lowPct);
+    const rate = typeof d.fuelRate === 'number' && isFinite(d.fuelRate) ? d.fuelRate : null;
+    if (rate == null) {
+      this.setText('fuel-drain', '-- /s');
+      this.setText('fuel-eta', '--');
+    } else if (rate > 0.05) {
+      this.setText('fuel-drain', '-' + rate.toFixed(1) + '/s');
+      this.setText('fuel-eta', typeof d.fuelEta === 'number' && isFinite(d.fuelEta) ? '~' + Math.max(0, Math.round(d.fuelEta)) + 's left' : '--');
+    } else if (rate < -0.05) {
+      this.setText('fuel-drain', '+' + (-rate).toFixed(1) + '/s');
+      this.setText('fuel-eta', 'refuelling');
+    } else {
+      this.setText('fuel-drain', '0.0/s');
+      this.setText('fuel-eta', 'stable');
+    }
+    const nitroFill = document.getElementById('nitro-fill');
+    if (nitroFill && typeof window !== 'undefined' && window.Cargame && typeof window.Cargame.getNitro === 'function') {
+      const nz = window.Cargame.getNitro();
+      nitroFill.style.width = nz.meter + '%';
+      const nv = document.getElementById('nitro-value');
+      if (nv) nv.textContent = nz.active ? 'BOOST!' : (nz.meter >= 99.5 ? 'READY' : Math.round(nz.meter) + '%');
+      const nw = document.querySelector('.nitro-wrap');
+      if (nw) { nw.classList.toggle('depleted', nz.meter < 8); nw.classList.toggle('full', nz.meter >= 99.5); }
+      const nb = document.querySelector('.nitro-bar');
+      if (nb) nb.setAttribute('aria-valuenow', String(Math.round(nz.meter)));
+      const N = CFG.NITRO || {};
+      const hint = `coins +${N.COIN_REFILL || 0} · stunts +${N.STUNT_REFILL || 0}xcombo · burns ${N.DRAIN || 0}/s`;
+      this.setText('nitro-hint', hint);
+      const nitroWrap = document.querySelector('.nitro-wrap');
+      if (nitroWrap) nitroWrap.title = `Nitro: hold SPACE/SHIFT to boost. Coins and stunts refill it; it drains ${N.DRAIN || 0}/s while boosting and regens slowly when not used.`;
+      const oc = document.getElementById('over-combo');
+      if (oc) oc.textContent = 'x' + (nz.best || 1).toFixed(1);
+    }
     const speedFill = document.getElementById('speed-fill');
-    if (speedFill) speedFill.style.width = clamp(d.speed / Math.max(1, d.topSpeed || 80) * 100, 0, 100) + '%';
+    const speedPct = clamp(d.speed / Math.max(1, d.topSpeed || 80) * 100, 0, 100);
+    if (speedFill) speedFill.style.width = speedPct + '%';
+    const speedBar = document.querySelector('.speed-track');
+    if (speedBar) speedBar.setAttribute('aria-valuenow', String(Math.round(speedPct)));
+    this.setText('pause-distance', dist);
+    this.setText('pause-score', d.score);
+    this.setText('pause-fuel', Math.round(pct) + '%');
   },
 
   toast(msg) {
@@ -790,12 +885,23 @@ const Game = {
     this._toastT = setTimeout(() => t.classList.add('hidden'), 1100);
   },
 
-  gameOver(reason, stats) {
+  gameOver(reason, stats, detail) {
     if (this.state !== 'playing') return;
     this.state = 'crashing';
     this.syncTouchControls();
     const title = reason === 'stalled' ? 'OUT OF FUEL!' : 'WRECKED!';
     document.getElementById('over-title').textContent = title;
+    const reasonEl = document.getElementById('over-reason');
+    if (reasonEl) {
+      const messages = {
+        roof: "DRIVER'S HEAD OR ROOF TOUCHED THE GROUND",
+        inverted: 'STAYED UPSIDE-DOWN TOO LONG',
+        rollover: 'ROLLED PAST THE RECOVERY ANGLE',
+        fall: 'FELL BELOW THE TRACK',
+        stalled: 'STOPPED WITH AN EMPTY TANK',
+      };
+      reasonEl.textContent = messages[detail] || (reason === 'stalled' ? messages.stalled : 'RUN ENDED BY A CRASH');
+    }
     document.getElementById('over-distance').textContent = Math.floor(stats.distance) + ' m';
     document.getElementById('over-coins').textContent = stats.coins;
     document.getElementById('over-score').textContent = stats.score;
@@ -808,6 +914,10 @@ const Game = {
     document.getElementById('over-best').textContent = this.best;
     document.getElementById('new-best').classList.toggle('hidden', !isBest);
     document.getElementById('hud-best').textContent = this.best;
+    const overScoreEl = document.getElementById('over-score');
+    const overBestEl = document.getElementById('over-best');
+    if (overScoreEl && typeof overScoreEl.setAttribute === 'function') overScoreEl.setAttribute('aria-label', `${stats.score} points`);
+    if (overBestEl && typeof overBestEl.setAttribute === 'function') overBestEl.setAttribute('aria-label', `${this.best} points`);
     this.setText('menu-best', this.best);
 
     this.sound.crash();

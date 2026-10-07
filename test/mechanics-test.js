@@ -1,0 +1,88 @@
+/* Focused vehicle handling regressions. Run with: node test/mechanics-test.js */
+const fs = require('fs');
+const path = require('path');
+const Matter = require('matter-js');
+global.Matter = Matter;
+
+const source = ['config.js', 'terrain.js', 'car.js']
+  .map((file) => fs.readFileSync(path.join(__dirname, '..', 'js', file), 'utf8'))
+  .join('\n');
+const { CFG, Terrain, Car } = new Function(source + '\nreturn { CFG, Terrain, Car };')();
+const STEP = 1000 / 60;
+const check = (name, condition, detail) => {
+  console.log((condition ? 'PASS ' : 'FAIL ') + name + (detail ? ` [${detail}]` : ''));
+  return condition;
+};
+let failures = 0;
+
+function world() {
+  const engine = Matter.Engine.create({ gravity: { x: 0, y: CFG.WORLD.GRAVITY } });
+  const terrain = new Terrain(engine, engine.world, 4242);
+  terrain.ensureAround(0);
+  const car = new Car(engine, engine.world, terrain, 140, terrain.heightAt(140) - 70);
+  for (let i = 0; i < 90; i++) {
+    car.applyControls({ gas: false, brake: false, left: false, right: false, fuel: 100 });
+    car.applySuspensionForces(STEP / 1000);
+    Matter.Engine.update(engine, STEP);
+    car.updateTelemetry(STEP / 1000);
+  }
+  return { engine, terrain, car };
+}
+
+// Braking should reduce forward speed without selecting reverse in the same frame.
+{
+  const { engine, car } = world();
+  Matter.Body.setVelocity(car.chassis, { x: 6, y: 0 });
+  const before = car.forwardSpeed();
+  car.applyControls({ gas: false, brake: true, left: false, right: false, fuel: 100 });
+  const during = car.forwardSpeed();
+  failures += !check('brake slows before reverse', during >= -0.001 && during < before, `${before.toFixed(2)} -> ${during.toFixed(2)}`);
+  Matter.Engine.update(engine, STEP);
+}
+
+// An empty tank must disable both wheel torque and chassis thrust immediately.
+{
+  const { car } = world();
+  car.applyControls({ gas: true, brake: false, left: false, right: false, fuel: 0 });
+  failures += !check('empty fuel prevents powered force',
+    car.wheelRear.torque === 0 && car.wheelFront.torque === 0 && car.chassis.force.x === 0 && car.chassis.force.y === 0);
+}
+
+// Neutral air should remain controllable by the player, without a high-altitude
+// auto-level torque pulling the car toward terrain during a real jump.
+{
+  const { terrain, car } = world();
+  Matter.Body.setPosition(car.chassis, { x: 140, y: terrain.heightAt(140) - 300 });
+  Matter.Body.setVelocity(car.chassis, { x: 4, y: -3 });
+  car.updateTelemetry(STEP / 1000);
+  car.applyControls({ gas: false, brake: false, left: false, right: false, fuel: 100 });
+  failures += !check('high airborne neutral has no ground glue', Math.abs(car.chassis.torque) < 1e-12, `torque=${car.chassis.torque}`);
+}
+
+// Boost must not pitch the car: gas+boost torque should match gas-only torque
+// (nitro adds pure horizontal push, zero pitch moment).
+{
+  const a = world();
+  a.car.applyControls({ gas: true, brake: false, left: false, right: false, boosting: false, fuel: 100 });
+  const gasOnly = a.car.chassis.torque;
+  const b = world();
+  b.car.applyControls({ gas: true, brake: false, left: false, right: false, boosting: true, fuel: 100 });
+  const withBoost = b.car.chassis.torque;
+  failures += !check('boost adds no pitch torque vs gas-only', Math.abs(withBoost - gasOnly) < 1e-9, `gas=${gasOnly.toFixed(4)} boost=${withBoost.toFixed(4)}`);
+}
+
+// A momentary upside-down touch near the ground must not end the run instantly;
+// the car only wrecks after staying inverted past INVERT_GRACE.
+{
+  const { car } = world();
+  const surf = car.terrain.heightAt(car.chassis.position.x);
+  Matter.Body.setPosition(car.chassis, { x: car.chassis.position.x, y: surf - 200 });
+  Matter.Body.setAngle(car.chassis, Math.PI);
+  const instant = car.checkCrash(STEP / 1000);
+  failures += !check('brief inversion is recoverable', instant === null && !car.dead, `result=${instant}`);
+  let result = null;
+  for (let i = 0; i < 120 && !result; i++) result = car.checkCrash(STEP / 1000);
+  failures += !check('sustained inversion still wrecks', result === 'crash' && car.dead, `result=${result}`);
+}
+
+process.exit(failures ? 1 : 0);

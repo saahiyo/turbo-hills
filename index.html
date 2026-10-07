@@ -4,10 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>Turbo Hills — 2D Car Game</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Pixelify+Sans:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20260927-2">
+  <link rel="stylesheet" href="css/style.css?v=20261007-2">
 </head>
 <body>
   <img id="car-sprites-source" src="assets/car-sprites.png" alt="" aria-hidden="true" hidden>
@@ -17,26 +14,34 @@
   <img id="terrain-sprite-source" src="assets/85e2d720-c4b5-4694-b16b-f19658f4b9ef.png" alt="" aria-hidden="true" hidden>
   <div id="app">
     <!-- HUD -->
-    <div id="hud" class="hidden">
+    <div id="hud" class="hidden" role="region" aria-label="Race telemetry">
       <div class="hud-top">
         <div class="hud-group">
-          <div class="hud-chip distance-chip"><span class="hud-icon">🏁</span><span class="hud-copy"><span class="hud-label">DISTANCE</span><span class="hud-reading"><span id="hud-distance">0</span><span class="hud-unit">m</span></span></span></div>
-          <div class="hud-chip"><span class="hud-icon">🪙</span><span class="hud-copy"><span class="hud-label">COINS</span><span class="hud-reading" id="hud-coins">0</span></span></div>
-          <div class="hud-chip score"><span class="hud-icon">✦</span><span class="hud-copy"><span class="hud-label">SCORE</span><span class="hud-reading" id="hud-score">0</span></span></div>
+          <div class="hud-chip distance-chip" role="status"><span class="hud-icon">🏁</span><span class="hud-copy"><span class="hud-label">DISTANCE</span><span class="hud-reading"><span id="hud-distance">0</span><span class="hud-unit">m</span></span></span></div>
+          <div class="hud-chip" role="status"><span class="hud-icon">🪙</span><span class="hud-copy"><span class="hud-label">COINS</span><span class="hud-reading" id="hud-coins">0</span></span></div>
+          <div class="hud-chip score" role="status"><span class="hud-icon">✦</span><span class="hud-copy"><span class="hud-label">SCORE</span><span class="hud-reading" id="hud-score">0</span></span></div>
           <div class="hud-chip biome-chip"><span id="hud-biome">GREEN HILLS</span></div>
         </div>
         <div class="hud-group right">
-          <div class="hud-chip speed-chip"><span class="hud-copy"><span class="hud-label">SPEED</span><span class="hud-reading"><span id="hud-speed">0</span><span class="hud-unit">km/h</span></span><span class="speed-track"><span id="speed-fill"></span></span></span></div>
-          <div class="hud-chip best"><span class="hud-icon">🏆</span><span class="hud-copy"><span class="hud-label">BEST</span><span class="hud-reading" id="hud-best">0</span></span></div>
+          <div class="hud-chip speed-chip" role="status"><span class="hud-copy"><span class="hud-label">SPEED</span><span class="hud-reading"><span id="hud-speed">0</span><span class="hud-unit">km/h</span></span><span class="speed-track" role="progressbar" aria-label="Speed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="speed-fill"></span></span></span></div>
+          <div class="hud-chip best" role="status"><span class="hud-icon">🏆</span><span class="hud-copy"><span class="hud-label">BEST</span><span class="hud-reading" id="hud-best">0</span></span></div>
+          <div class="hud-actions" aria-label="Race controls">
+            <button id="btn-pause" class="hud-action" type="button" aria-label="Pause race" title="Pause race (P)">Ⅱ <span>PAUSE</span></button>
+            <button id="btn-mute" class="hud-action" type="button" aria-label="Mute sound" title="Mute sound (M)">♪ <span>SOUND</span></button>
+          </div>
         </div>
       </div>
       <div class="hud-bottom">
         <div class="fuel-wrap" title="Fuel">
-          <div class="fuel-label">⛽</div>
-          <div class="fuel-copy"><div class="fuel-heading"><span>FUEL</span><span id="fuel-value">100%</span></div><div class="fuel-bar"><div id="fuel-fill" class="fuel-fill"></div></div></div>
+           <div class="fuel-label">⛽</div>
+           <div class="fuel-copy"><div class="fuel-heading"><span>FUEL</span><span id="fuel-value">100%</span></div><div class="fuel-bar" role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="fuel-fill" class="fuel-fill"></div></div><div class="fuel-meta"><span id="fuel-drain">-- /s</span><span id="fuel-eta">--</span></div></div>
+        </div>
+        <div class="nitro-wrap" title="Nitro">
+          <div class="nitro-label">NITRO</div>
+          <div class="nitro-copy"><div class="nitro-heading"><span id="nitro-value">READY</span></div><div class="nitro-bar" role="progressbar" aria-label="Nitro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="nitro-fill" class="nitro-fill"></div></div><div id="nitro-hint" class="nitro-hint">COINS + STUNTS REFILL · BOOST DRAINS</div></div>
         </div>
         <div class="hints">
-          <span>↑/W gas</span><span>↓/S brake</span><span>←→/AD tilt & wheelie</span><span>P pause</span><span>M mute</span><span>R restart</span>
+          <span><b>W / ↑</b> throttle</span><span><b>S / ↓</b> brake</span><span><b>A D / ← →</b> balance</span><span><b>SPACE</b> nitro</span><span><b>P</b> pause</span><span><b>M</b> sound</span>
         </div>
       </div>
       <div id="toast" class="toast hidden"></div>
@@ -51,6 +56,7 @@
       </div>
       <div class="touch-pad right">
         <button id="btn-brake" class="touch-btn" aria-label="Brake and reverse"><span>▼</span><small>BRAKE</small></button>
+        <button id="btn-boost" class="touch-btn boost" aria-label="Nitro boost"><span>⚡</span><small>BOOST</small></button>
         <button id="btn-gas" class="touch-btn gas" aria-label="Accelerate"><span>▲</span><small>GAS</small></button>
       </div>
     </div>
@@ -58,13 +64,13 @@
     <!-- Main menu -->
     <div id="screen-menu" class="overlay">
       <div class="panel menu-panel">
-        <p class="eyebrow"><span></span> ARCADE HILL CLIMB <span></span></p>
+        <p class="eyebrow"><span></span> OUTDOOR RALLY SERIES <span></span></p>
         <h1 class="title">TURBO<span>HILLS</span></h1>
-        <p class="tagline">Climb. Flip. Survive. Beat your best distance.</p>
-        <div class="record-strip"><span>PERSONAL BEST</span><strong><b id="menu-best">0</b> <small>POINTS</small></strong></div>
+        <p class="tagline">Find your line. Chase the horizon. Bring it home.</p>
+       <div class="record-strip" role="status" aria-label="Personal best score"><span>PERSONAL BEST</span><strong><b id="menu-best">0</b> <small>POINTS</small></strong></div>
         <button id="btn-start" class="btn primary">▶ PLAY</button>
-        <button id="btn-garage" class="btn ghost">🔧 GARAGE <span id="menu-wallet">0</span> 🪙</button>
-        <p class="fine-print">Grab 🪙 coins &nbsp;•&nbsp; refuel with ⛽ &nbsp;•&nbsp; don't crash!</p>
+        <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> TOKENS</button>
+        <p class="fine-print">Collect tokens · refuel at the trail · keep your wheels down</p>
       </div>
     </div>
 
@@ -132,9 +138,9 @@
               </div>
               <p>Balanced 4x4 with reliable climbing traction</p>
               <div class="stat-bars">
-                <div class="stat-bar-row"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div></div>
-                <div class="stat-bar-row"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div></div>
-                <div class="stat-bar-row"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div></div>
+                 <div class="stat-bar-row" aria-label="Speed 70"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div><output>70</output></div>
+                 <div class="stat-bar-row" aria-label="Power 75"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div><output>75</output></div>
+                 <div class="stat-bar-row" aria-label="Agility 75"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div><output>75</output></div>
               </div>
             </div>
             <button id="btn-vehicle-climber" class="btn primary vehicle-action-btn" data-id="climber">SELECTED</button>
@@ -149,9 +155,9 @@
               </div>
               <p>Giant 36px bouncy tires & massive torque</p>
               <div class="stat-bars">
-                <div class="stat-bar-row"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div></div>
-                <div class="stat-bar-row"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div></div>
-                <div class="stat-bar-row"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div></div>
+                 <div class="stat-bar-row" aria-label="Speed 65"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
+                 <div class="stat-bar-row" aria-label="Power 95"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
+                 <div class="stat-bar-row" aria-label="Agility 85"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
               </div>
               <div class="monster-skins-row" id="monster-skins-selector">
                 <span class="skins-label">PAINT:</span>
@@ -170,9 +176,9 @@
               </div>
               <p>Lightweight speed demon with high air agility</p>
               <div class="stat-bars">
-                <div class="stat-bar-row"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div></div>
-                <div class="stat-bar-row"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div></div>
-                <div class="stat-bar-row"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div></div>
+                 <div class="stat-bar-row" aria-label="Speed 95"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
+                 <div class="stat-bar-row" aria-label="Power 65"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
+                 <div class="stat-bar-row" aria-label="Agility 80"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
               </div>
             </div>
             <button id="btn-vehicle-buggy" class="btn primary vehicle-action-btn" data-id="buggy">UNLOCK · 300 🪙</button>
@@ -187,9 +193,9 @@
               </div>
               <p>Ultra agile 2-wheeler for insane flips</p>
               <div class="stat-bars">
-                <div class="stat-bar-row"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div></div>
-                <div class="stat-bar-row"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div></div>
-                <div class="stat-bar-row"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div></div>
+                 <div class="stat-bar-row" aria-label="Speed 85"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
+                 <div class="stat-bar-row" aria-label="Power 80"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
+                 <div class="stat-bar-row" aria-label="Agility 95"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
               </div>
             </div>
             <button id="btn-vehicle-moto" class="btn primary vehicle-action-btn" data-id="moto">UNLOCK · 450 🪙</button>
@@ -221,6 +227,7 @@
     <div id="screen-pause" class="overlay hidden">
       <div class="panel small">
         <h2>PAUSED</h2>
+        <div class="pause-readout" aria-label="Current race stats"><span><b id="pause-distance">0</b><small>DISTANCE</small></span><span><b id="pause-score">0</b><small>SCORE</small></span><span><b id="pause-fuel">100%</b><small>FUEL</small></span></div>
         <button id="btn-resume" class="btn primary">RESUME</button>
         <button id="btn-quit" class="btn ghost">MAIN MENU</button>
       </div>
@@ -230,11 +237,13 @@
     <div id="screen-over" class="overlay hidden">
       <div class="panel small">
         <h2 id="over-title">WRECKED!</h2>
-        <div class="stats">
+        <p id="over-reason" class="over-reason"></p>
+         <div class="stats" role="group" aria-label="Race results">
           <div class="stat"><span class="stat-label">Distance</span><span id="over-distance" class="stat-value">0 m</span></div>
           <div class="stat"><span class="stat-label">Coins</span><span id="over-coins" class="stat-value">0</span></div>
           <div class="stat"><span class="stat-label">Score</span><span id="over-score" class="stat-value">0</span></div>
           <div class="stat best"><span class="stat-label">Best</span><span id="over-best" class="stat-value">0</span></div>
+          <div class="stat combo-stat"><span class="stat-label">Best combo</span><span id="over-combo" class="stat-value">x1.0</span></div>
         </div>
         <div id="new-best" class="new-best hidden">🏆 NEW BEST!</div>
         <button id="btn-retry" class="btn primary">↻ RETRY</button>
@@ -247,11 +256,11 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.20.0/matter.min.js"></script>
   <!-- Game -->
-  <script src="js/config.js?v=20260927-1"></script>
-  <script src="js/audio-data.js?v=20260927-1"></script>
-  <script src="js/terrain.js?v=20260927-1"></script>
-  <script src="js/car.js?v=20260927-1"></script>
-  <script src="js/game.js?v=20260927-1"></script>
-  <script src="js/sketch.js?v=20260927-1"></script>
+  <script src="js/config.js?v=20261007-2"></script>
+  <script src="js/audio-data.js?v=20261007-2"></script>
+  <script src="js/terrain.js?v=20261007-3"></script>
+  <script src="js/car.js?v=20261007-2"></script>
+  <script src="js/game.js?v=20261007-2"></script>
+  <script src="js/sketch.js?v=20261007-2"></script>
 </body>
 </html>

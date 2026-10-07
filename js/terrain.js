@@ -10,79 +10,82 @@ class Terrain {
     this.S = CFG.TERRAIN.SPACING;
   }
 
+  // Named hill archetypes. Each returns a contribution to the ground offset in
+  // pixels (positive = lower ground = valley, negative = hill), for a feature
+  // that spans t in [0,1] and has already been faded in/out by the envelope.
+  static hillShape(type, t, amp, envelope) {
+    if (type === 0) {
+      // Broad rounded hill: the bread-and-butter Hill Climb crest. The 0.72
+      // exponent widens the top so the hill reads as a dome you can crest and
+      // launch off instead of a pointy spike.
+      return -amp * Math.pow(Math.sin(t * Math.PI), 0.72) * envelope;
+    }
+    if (type === 1) {
+      // Launch ramp into a deep valley with a long run-out: the main air
+      // generator. The lip is smoothed so the car is thrown forward, not up.
+      return amp * (smoothstep(0.02, 0.50, t) - smoothstep(0.66, 0.99, t)) * envelope;
+    }
+    if (type === 2) {
+      // Shallow bowl you drop into and climb back out of.
+      return amp * (Math.cos(t * Math.PI * 2) * 0.5 - 0.5) * envelope;
+    }
+    if (type === 3) {
+      // A single wide crest. The envelope is required: the sine is not zero at
+      // the window edges, so without it a newly entering feature would snap the
+      // ground by ~0.37*amp in one pixel (an invisible wall).
+      return amp * 0.72 * Math.sin((t - 0.18) * Math.PI) * envelope;
+    }
+    if (type === 4) {
+      // Double bump: two rounded humps with a soft saddle between them.
+      const s = Math.sin(t * Math.PI * 2);
+      return -amp * 0.62 * (Math.pow(Math.abs(s), 0.7) * (s < 0 ? -1 : 1)) * envelope;
+    }
+    // Rolling terrace: a stepped shelf that gives the climb a mid-air break.
+    return amp * (smoothstep(0.05, 0.35, t) - 0.62 * smoothstep(0.42, 0.72, t) - 0.38 * smoothstep(0.80, 1.0, t)) * envelope;
+  }
+
   authoredOffset(x) {
     const T = CFG.TERRAIN;
-    if (x < T.AUTHORED_START - 240) return 0;
+    // Fade the whole authored layer in near the flat zone. A hard cutoff here
+    // used to clip the first ramp mid-slope and punch an ~87deg one-pixel step
+    // into the ground just past the spawn (see CFG.TERRAIN.FLAT_RADIUS).
+    const fade = smoothstep(T.AUTHORED_START - 300, T.AUTHORED_START - 60, x);
+    if (fade <= 0) return 0;
     const guess = Math.floor((x - T.AUTHORED_START) / T.AUTHORED_SPACING);
     let offset = 0;
     for (let i = Math.max(0, guess - 2); i <= guess + 3; i++) {
-      const spacingJitter = (hash1(i * 17.7 + this.seed * 1.9) - 0.5) * 180;
-      const center = T.AUTHORED_START + i * T.AUTHORED_SPACING + (i === 0 ? 0 : spacingJitter);
-      const width = 210 + hash1(i * 23.1 + this.seed * 2.3) * 160;
+      const center = T.AUTHORED_START + i * T.AUTHORED_SPACING
+        + (i === 0 ? 0 : (hash1(i * 17.7 + this.seed * 1.9) - 0.5) * 120);
+      const width = 520 + hash1(i * 23.1 + this.seed * 2.3) * 300;
       const t = (x - (center - width / 2)) / width;
       if (t <= 0 || t >= 1) continue;
-      const progress = 0.78 + 0.22 * smoothstep(T.DIFFICULTY_START, T.DIFFICULTY_END, center);
       const difficulty = lerp(T.MIN_HILL_SCALE, T.MAX_HILL_SCALE, smoothstep(T.DIFFICULTY_START, T.DIFFICULTY_END, center));
-      const type = Math.floor(hash1(i * 41.3 + this.seed * 0.7) * 7);
-      const variation = 0.85 + hash1(i * 29.7 + this.seed * 3.1) * 0.3;
-      const envelope = smoothstep(0, 0.10, t) * (1 - smoothstep(0.90, 1, t));
-      let contribution = 0;
-      if (type === 0) {
-        // Single punchy launch bump / kicker
-        const amp = (12 + hash1(i * 7.9 + this.seed) * 10) * progress;
-        contribution -= Math.sin(t * Math.PI) * amp * variation;
-      } else if (type === 1) {
-        const amp = (10 + hash1(i * 11.3 + this.seed) * 10) * progress;
-        const compression = Math.exp(-Math.pow((t - 0.28) / 0.11, 2));
-        const crest = Math.exp(-Math.pow((t - 0.66) / 0.14, 2));
-        contribution += (compression * amp * 0.22 - crest * amp) * variation;
-      } else if (type === 2) {
-        const amp = (14 + hash1(i * 13.7 + this.seed) * 12) * progress;
-        contribution += (-amp * smoothstep(0, 0.52, t) + amp * smoothstep(0.72, 1, t)) * variation;
-      } else if (type === 3) {
-        const amp = (11 + hash1(i * 19.1 + this.seed) * 11) * progress;
-        contribution += (-amp * smoothstep(0.08, 0.48, t) + amp * smoothstep(0.74, 1, t)) * variation;
-      } else if (type === 4) {
-        const amp = (8 + hash1(i * 31.7 + this.seed) * 12) * progress;
-        const compression = Math.exp(-Math.pow((t - 0.22) / 0.12, 2));
-        const runout = -amp * smoothstep(0.38, 0.58, t) + amp * smoothstep(0.88, 1, t);
-        contribution += (compression * amp * 0.18 + runout) * variation;
-      } else if (type === 5) {
-        // Double Whoops (two rhythmic rolling mounds in succession)
-        const amp = (12 + hash1(i * 27.1 + this.seed) * 10) * progress;
-        const whoop = Math.abs(Math.sin(t * Math.PI * 2));
-        contribution -= whoop * amp * variation * envelope;
-      } else {
-        // Rhythm Mogul bumps (3 successive rolling whoops)
-        const amp = (10 + hash1(i * 37.3 + this.seed) * 8) * progress;
-        const whoop3 = Math.abs(Math.sin(t * Math.PI * 3));
-        contribution -= whoop3 * amp * variation * envelope;
-      }
-      offset += contribution * difficulty;
+      const type = Math.floor(hash1(i * 41.3 + this.seed * 0.7) * 6);
+      const envelope = smoothstep(0, 0.12, t) * (1 - smoothstep(0.88, 1, t));
+      const amp = (44 + hash1(i * 7.9 + this.seed) * 52) * difficulty;
+      offset += Terrain.hillShape(type, t, amp, envelope);
     }
-    return offset;
+    return offset * fade;
   }
 
   heightAt(x) {
     const T = CFG.TERRAIN;
-    const p = x / this.S;
     const grow = 0.18 + 0.82 * smoothstep(T.GROW_START, T.GROW_END, x);
-    let h = 0;
-    h += (valueNoise(x / 4800, this.seed + 5) - 0.5) * 420;
-    h += (valueNoise(p / 16, this.seed + 1) - 0.5) * 150;
-    h += (valueNoise(p / 8, this.seed + 2) - 0.5) * 90;
-    h += (valueNoise(p / 4, this.seed + 3) - 0.5) * 36;
-    h += (valueNoise(p / 2, this.seed + 4) - 0.5) * 16;
-    h += smoothstep(1000, 2400, x) * 58;
+    // Only three octaves, all at wavelengths the player can actually read as a
+    // whole hill at the current zoom. The old build carried extra 460/230px
+    // "chop" that barely moved the silhouette but stacked slope on top of the
+    // authored ramps, which is what made the course feel jagged and unfair.
+    //   swell  3400px - where the whole region sits vertically
+    //   hills  1250px - the profile that reads as a hill on screen
+    //   bumps   620px - rounded secondary detail riding on those hills
+    let h = (valueNoise(x / 3400, this.seed + 5) - 0.5) * 520;
+    h += (valueNoise(x / 1250, this.seed + 1) - 0.5) * 340;
+    h += (valueNoise(x / 620, this.seed + 2) - 0.5) * 110;
+    // Rise away from the spawn so the opening ramp is a launch, not a step.
+    h += smoothstep(1200, 5200, x) * 60;
     const difficulty = lerp(T.MIN_HILL_SCALE, T.MAX_HILL_SCALE,
       smoothstep(T.DIFFICULTY_START, T.DIFFICULTY_END, x));
-    // Dedicated road bumps layer: rolling mounds, chatter, and micro-ripples
-    const roadBumps = (
-      (valueNoise(p / 2.8, this.seed + 37) - 0.5) * 18 +
-      (valueNoise(p / 1.6, this.seed + 11) - 0.5) * 14 +
-      (valueNoise(p / 0.9, this.seed + 23) - 0.5) * 7
-    ) * grow;
-    let y = T.BASE_Y + h * grow * difficulty + roadBumps + smoothstep(600, 2600, x) * 65 * difficulty + this.authoredOffset(x);
+    let y = T.BASE_Y + h * grow * difficulty + this.authoredOffset(x);
     const flat = smoothstep(T.FLAT_RADIUS * 0.72, T.FLAT_RADIUS, x);
     y = T.BASE_Y + (y - T.BASE_Y) * flat;
     return y;
@@ -174,13 +177,20 @@ class Terrain {
         const cx = startX + c * 70;
         const id = `${index}_c${c}`;
         if (this.collected.has(id)) continue;
-        const arc = Math.sin((c / (count - 1)) * Math.PI) * 46;
-        const cy = this.heightAt(cx) - 58 - arc;
+        const cy = this.heightAt(cx) - 58;
         collectibles.push(this._makePickup(cx, cy, 'coin', id));
       }
     }
-    if (index % 4 === 2 && hash1(index * 7.7 + this.seed) > 0.25) {
-      const fx = index * chunkW + chunkW * 0.5;
+    // Fuel cans follow a distance ramp: frequent early, scarce once you are deep
+    // in. Each band is a chunk cadence plus spawn odds (see CFG.FUEL.SPAWN).
+    const bands = CFG.FUEL.SPAWN;
+    const fx = index * chunkW + chunkW * 0.5;
+    let band = bands[0];
+    const fxMetres = fx / CFG.WORLD.PX_PER_M;
+    for (let b = bands.length - 1; b >= 0; b--) {
+      if (fxMetres >= bands[b].from) { band = bands[b]; break; }
+    }
+    if (index % band.every === band.phase && hash1(index * 7.7 + this.seed) > 1 - band.chance) {
       const id = `${index}_fuel`;
       if (!this.collected.has(id)) {
         collectibles.push(this._makePickup(fx, this.heightAt(fx) - 70, 'fuel', id));

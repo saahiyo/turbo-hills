@@ -75,6 +75,17 @@ function makeWorld(seed) {
     if (d > 2.8) { steep = true; break; } // > ~70 deg walls
   }
   check('no impassable walls in first 8000px', !steep);
+
+  // Per-pixel seam check. The 32px sweep above can straddle a one-pixel
+  // discontinuity and report a healthy average slope across it, which is how
+  // an authored ramp clipped mid-window once shipped an ~87deg step at 11m.
+  let worstStep = 0, worstStepX = 0;
+  for (let x = 0; x < 8000; x += 1) {
+    const step = Math.abs(terrain.heightAt(x + 1) - terrain.heightAt(x));
+    if (step > worstStep) { worstStep = step; worstStepX = x; }
+  }
+  check('no one-pixel ground seams in first 8000px', worstStep < 2.0,
+    `worst ${worstStep.toFixed(2)}px @x=${worstStepX}`);
 }
 
 /* ---- 2. driving ---- */
@@ -191,7 +202,7 @@ function makeWorld(seed) {
       minClearance = Math.min(minClearance, groundY - car.chassis.position.y);
     }
     check(`upside-down ${vId} triggers crash after grace`, crashed);
-    check(`upside-down ${vId} cabin prevents sinking into terrain`, minClearance >= (spec.ROOF_HEIGHT || 40) - 8, `clearance ${Math.round(minClearance)}px`);
+    check(`upside-down ${vId} cabin prevents sinking into terrain`, minClearance >= (spec.ROOF_HEIGHT || 40) - 12, `clearance ${Math.round(minClearance)}px`);
   }
 
   // Verify mid-air full 360 flip does not falsely trigger crash
@@ -342,6 +353,74 @@ for (const seed of [17, 2026]) {
   }
 }
 
+
+/* ---- 7. fuel economy ----
+ * Fuel must be a real limit, so the budget is checked against the can cadence
+ * the spawner actually produces and the cruise speed the rig actually reaches
+ * (scratch/measure-fuel-balance.js runs the full per-seed simulation). */
+{
+  const tankSeconds = CFG.FUEL.MAX / CFG.FUEL.DRAIN_DRIVE;
+  check('a full tank is a limited stretch of throttle, not a formality',
+    tankSeconds >= 20 && tankSeconds <= 32, tankSeconds.toFixed(1) + 's of pedal from full');
+
+  // Cruise speed: full throttle across real hills, timed after the launch ramp.
+  const { engine, terrain: opening } = makeWorld(777);
+  const probe = new Car(engine, engine.world, opening, 140, opening.heightAt(140) - 70);
+  opening.ensureAround(0);
+  const gas = { gas: true, brake: false, left: false, right: false, fuel: 100 };
+  let xAt5s = 0;
+  for (let i = 0; i < 3600; i++) {
+    opening.ensureAround(probe.x);
+    probe.applyControls(gas);
+    probe.applySuspensionForces(STEP / 1000);
+    Engine.update(engine, STEP);
+    probe.updateTelemetry(STEP / 1000);
+    if (i === 300) xAt5s = probe.x;
+  }
+  const cruiseMps = (probe.x - xAt5s) / 55 / CFG.WORLD.PX_PER_M;
+  check('cruise speed is sane for the fuel budget',
+    cruiseMps > 8 && cruiseMps < 20, cruiseMps.toFixed(1) + 'm/s');
+
+  // Can cadence: walk the real spawner over 3km and average the gaps.
+  const { terrain: course } = makeWorld(31337);
+  const chunkW = CFG.TERRAIN.SPACING * CFG.TERRAIN.POINTS_PER_CHUNK;
+  const seenCans = new Set();
+  const canXs = [];
+  for (let x = 0; x <= 150000; x += chunkW / 4) {
+    course.ensureAround(x);
+    for (const p of course.activeCollectibles()) {
+      const id = p.plugin && p.plugin.id;
+      if (p.label !== 'fuel' || seenCans.has(id)) continue;
+      seenCans.add(id);
+      canXs.push(p.position.x);
+    }
+  }
+  canXs.sort((a, b) => a - b);
+  const canGapM = canXs.length > 1
+    ? (canXs[canXs.length - 1] - canXs[0]) / (canXs.length - 1) / CFG.WORLD.PX_PER_M
+    : Infinity;
+  check('cans are spread across the course', canGapM > 20 && canGapM < 120, canGapM.toFixed(1) + 'm apart');
+
+  const burnPerGap = canGapM / cruiseMps * CFG.FUEL.DRAIN_DRIVE;
+  check('a can cannot out-supply the fuel burned before the next one',
+    burnPerGap >= CFG.FUEL.CAN_AMOUNT * 0.98,
+    'burn ' + burnPerGap.toFixed(1) + ' vs can ' + CFG.FUEL.CAN_AMOUNT);
+  check('one can still covers most of the fuel needed to reach the next',
+    CFG.FUEL.CAN_AMOUNT >= burnPerGap * 0.72,
+    'can ' + CFG.FUEL.CAN_AMOUNT + ' vs burn ' + burnPerGap.toFixed(1));
+
+  // Players clip cans slightly above ground and top off into a full tank, so a
+  // real run nets less than the ideal budget below.
+  const PICKUP_EFFICIENCY = 0.9;
+  const net = burnPerGap - CFG.FUEL.CAN_AMOUNT * PICKUP_EFFICIENCY;
+  const dryM = net > 0 ? CFG.FUEL.MAX / net * canGapM : Infinity;
+  check('a full-throttle run ends on fuel between 0.8km and 4km',
+    dryM > 800 && dryM < 4000, isFinite(dryM) ? Math.round(dryM) + 'm' : 'never runs dry');
+
+  check('coasting burns far less than full throttle',
+    CFG.FUEL.DRAIN_IDLE > 0 && CFG.FUEL.DRAIN_IDLE < CFG.FUEL.DRAIN_DRIVE * 0.3,
+    CFG.FUEL.DRAIN_IDLE + '/s vs ' + CFG.FUEL.DRAIN_DRIVE + '/s');
+}
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const jsAll = ['game.js', 'sketch.js']

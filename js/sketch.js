@@ -19,10 +19,21 @@ let runSeed = 1;
 let lastBiomeIndex = -1;
 let stats = { distance: 0, coins: 0, score: 0, stuntScore: 0, fuel: 100 };
 let fuelWarnState = 0; // 0 = normal, 1 = low, 2 = empty
+let fuelSamples = [];
+let fuelDrainRate = 0;
+let fuelEta = null;
+let fuelLowSoonWarned = false;
+let vignetteGradient = null;
+let perf = { enabled: false, frames: 0, last: 0, fps: 60, worst: 0 };
+let perfEl = null;
 let airAngle = 0;
 let airTime = 0;
 let lastCarAngle = 0;
 let stuntPopups = [];
+for (let i = 0; i < 24; i++) stuntPopups.push({ text: '', x: 0, y: 0, col: '#ffd600', life: 0, maxLife: 55 });
+let stuntPopupCursor = 0;
+let nitro = { meter: 100, active: false, glow: 0 };
+let combo = { mult: 1, timer: 0, chain: 0, best: 1 };
 let wheelieTimer = 0;
 let stoppieTimer = 0;
 let particles = [];
@@ -136,18 +147,21 @@ const CAR_ART = {
   bakedWheelRadius: 118,
 };
 
-function maxFuel() { return CFG.FUEL.MAX + Game.upgrades.tank * 20; }
+function maxFuel() { return CFG.FUEL.MAX + Game.upgrades.tank * CFG.FUEL.TANK_PER_LEVEL; }
 
 window.Cargame = {
-  touch: { gas: false, brake: false, left: false, right: false },
+  touch: { gas: false, brake: false, left: false, right: false, boost: false },
   keys: {},
   clearInput() {
     this.touch.gas = false;
     this.touch.brake = false;
     this.touch.left = false;
     this.touch.right = false;
+    this.touch.boost = false;
     this.keys = {};
     input.gas = false;
+    input.boost = false;
+    input.boosting = false;
     input.brake = false;
     input.left = false;
     input.right = false;
@@ -156,6 +170,8 @@ window.Cargame = {
   resume() { Game.setScreen('play'); },
   toMenu() { Game.setScreen('menu'); resetWorld(true); },
 };
+window.Cargame.getNitro = () => ({ meter: nitro.meter, active: nitro.active, best: combo.best, mult: combo.mult });
+window.Cargame.getCombo = () => ({ mult: combo.mult, chain: combo.chain, best: combo.best, timer: combo.timer });
 
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', (e) => {
@@ -178,6 +194,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 }
 
 function setup() {
+  pixelDensity(Math.min(2, displayDensity()));
   const cnv = createCanvas(windowWidth, windowHeight);
   cnv.parent('app');
   carSprites = document.getElementById('car-sprites-source');
@@ -218,7 +235,16 @@ function setup() {
   } else {
     console.error('Missing #terrain-sprite-source image element');
   }
-  pixelDensity(Math.min(2, displayDensity()));
+  vignetteGradient = null;
+  refreshVignette();
+  try {
+    if (window.location && /[?&]perf=1/.test(window.location.search)) {
+      perf.enabled = true;
+      perfEl = document.createElement('div');
+      perfEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;padding:6px 8px;background:rgba(0,0,0,.55);color:#b6f3ff;font:12px monospace;border-radius:6px;pointer-events:none';
+      document.body.appendChild(perfEl);
+    }
+  } catch (e) {}
   frameRate(60);
   textFont('system-ui, sans-serif');
   try {
@@ -290,10 +316,15 @@ function resetWorld(full) {
 
   stats = { distance: 0, coins: 0, score: 0, stuntScore: 0, fuel: maxFuel() };
   fuelWarnState = 0;
+  fuelSamples = [];
+  fuelDrainRate = 0;
+  fuelEta = null;
+  fuelLowSoonWarned = false;
   airAngle = 0;
   airTime = 0;
   lastCarAngle = 0;
-  stuntPopups = [];
+  for (let i = 0; i < stuntPopups.length; i++) stuntPopups[i].life = 0;
+  stuntPopupCursor = 0;
   wheelieTimer = 0;
   stoppieTimer = 0;
   runTime = 0;
@@ -305,6 +336,13 @@ function resetWorld(full) {
   exhaustAccumulator = 0;
   effectTime = 0;
   shake = 0;
+  nitro.meter = (CFG.NITRO && CFG.NITRO.MAX) || 100;
+  nitro.active = false;
+  nitro.glow = 0;
+  combo.mult = 1;
+  combo.timer = 0;
+  combo.chain = 0;
+  combo.best = 1;
   acc = 0;
   accumulator.value = 0;
   window.Cargame.clearInput();
@@ -337,6 +375,7 @@ function collectPickup(other) {
   const pos = other.position || (other.plugin && other.plugin.baseY ? { x: other.position.x, y: other.plugin.baseY } : { x: car ? car.x : 0, y: car ? car.y : 0 });
   if (other.label === 'coin') {
     stats.coins += 1;
+  nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + ((CFG.NITRO && CFG.NITRO.COIN_REFILL) || 4));
     stats.score += CFG.COLLECT.COIN_SCORE;
     if (typeof Game !== 'undefined' && typeof Game.collectCoin === 'function') Game.collectCoin();
     if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.coin === 'function') Game.sound.coin();
@@ -445,7 +484,7 @@ function onCollisions(evt) {
     if (severity > 0.52) {
       const count = reducedMotion ? 2 : Math.round(2 + severity * 7);
       for (let i = 0; i < count; i++) spawnLandingParticle(impactWheel.position.x, terrain.heightAt(impactWheel.position.x) - 2, severity, i);
-      if (!reducedMotion) shake = Math.max(shake, 1.5 + severity * 7.5);
+      if (!reducedMotion) shake = Math.max(shake, 2 + severity * 10);
       Game.sound.impact(severity);
     }
   }
@@ -459,6 +498,9 @@ function readInput() {
   const isDown = typeof keyIsDown === 'function' ? keyIsDown : () => false;
 
   input.gas   = isDown(UP_ARROW)    || isDown(87) || isDown(119) || !!k['ArrowUp']    || !!k['KeyW'] || !!k['w'] || !!k['W'] || !!t.gas;
+  const boostKey = isDown(32) || isDown(16) || isDown(88) || isDown(120) || !!k[' '] || !!k['Space'] || !!k['Shift'] || !!k['KeyX'] || !!k['x'] || !!k['X'] || !!t.boost;
+  input.boost = boostKey && stats.fuel > 0 && nitro.meter > (CFG.NITRO.MIN_TO_FIRE || 8);
+  input.boosting = input.boost;
   input.brake = isDown(DOWN_ARROW)  || isDown(83) || isDown(115) || !!k['ArrowDown']  || !!k['KeyS'] || !!k['s'] || !!k['S'] || !!t.brake;
   input.left  = isDown(LEFT_ARROW)  || isDown(65) || isDown(97)  || !!k['ArrowLeft']  || !!k['KeyA'] || !!k['a'] || !!k['A'] || !!t.left;
   input.right = isDown(RIGHT_ARROW) || isDown(68) || isDown(100) || !!k['ArrowRight'] || !!k['KeyD'] || !!k['d'] || !!k['D'] || !!t.right;
@@ -473,6 +515,7 @@ function stepPhysics(state, dt) {
       car.applyControls({
         gas: input.gas, brake: input.brake,
         left: input.left, right: input.right,
+        boosting: !!(input.boosting && stats.fuel > 0 && nitro.meter > 0),
         fuel: stats.fuel,
       }, sdt);
       if (stats.fuel > 0) {
@@ -482,10 +525,12 @@ function stepPhysics(state, dt) {
       }
     }
     car.applySuspensionForces();
+    updateNitro(sdt, state);
     Engine.update(engine, STEP);
     car.updateTelemetry(sdt);
-    if (state === 'playing' && Game.state === 'playing') spawnDriveEffects(sdt);
     if (state === 'playing' && Game.state === 'playing') {
+      sampleFuelRate();
+      spawnDriveEffects(sdt);
       checkCollectibleCollisions();
       const c = car.checkCrash(sdt);
       if (c) gameOver(c);
@@ -500,7 +545,20 @@ function stepPhysics(state, dt) {
 function updateStunts(sdt) {
   if (car.dead || Game.state !== 'playing') return;
   const isAir = car.airborne();
+  const ST = CFG.STUNTS || {};
   if (isAir) {
+    if (airTime === 0) {
+      // takeoff: chain airs that start inside the landing window
+      if (combo.timer > 0) {
+        combo.chain += 1;
+        combo.mult = Math.min(ST.COMBO_MAX || 4, 1 + combo.chain * (ST.COMBO_STEP || 0.5));
+        combo.best = Math.max(combo.best, combo.mult);
+      } else {
+        combo.chain = 0;
+        combo.mult = 1;
+      }
+      combo.takeoffAngle = car.chassis.angle;
+    }
     wheelieTimer = 0;
     stoppieTimer = 0;
     airTime += sdt;
@@ -513,17 +571,31 @@ function updateStunts(sdt) {
     // Detect 360-degree rotation (Frontflip / Backflip)
     if (airAngle >= Math.PI * 1.85) {
       airAngle -= Math.PI * 2;
-      triggerStunt('FRONT FLIP!', 500, 5, '#00e5ff');
+      awardStunt('FRONT FLIP!', 500, 5, '#00e5ff');
     } else if (airAngle <= -Math.PI * 1.85) {
       airAngle += Math.PI * 2;
-      triggerStunt('BACK FLIP!', 500, 5, '#ff9100');
+      awardStunt('BACK FLIP!', 500, 5, '#ff9100');
     }
   } else {
     // Landed
+    const landedAir = airTime;
+    const landedAngle = airAngle;
+    if (landedAir >= (ST.CLEAN_LANDING_MIN_AIR || 0.7)) {
+      const dev = Math.abs(Math.atan2(Math.sin(car.chassis.angle), Math.cos(car.chassis.angle)));
+      const rG = typeof car.rearWheelGrounded === 'function' ? car.rearWheelGrounded() : car.isGrounded(car.wheelRear);
+      const fG = typeof car.frontWheelGrounded === 'function' ? car.frontWheelGrounded() : car.isGrounded(car.wheelFront);
+      if (dev < 0.5 && rG && fG && Math.abs(landedAngle) < Math.PI * 0.75) {
+        awardStunt('CLEAN LANDING!', ST.CLEAN_LANDING_SCORE || 100, 1, '#00e676');
+      }
+    }
+    // open the combo window after any real air
+    if (landedAir >= 0.45 || Math.abs(landedAngle) > 1.2) {
+      combo.timer = ST.COMBO_WINDOW || 2.2;
+    }
     if (airTime >= 1.1) {
       const bonusScore = Math.floor(airTime * 150);
       const bonusCoins = Math.floor(airTime * 2);
-      triggerStunt(`AIR TIME ${airTime.toFixed(1)}s!`, bonusScore, bonusCoins, '#ffd600');
+      awardStunt(`AIR TIME ${airTime.toFixed(1)}s!`, bonusScore, bonusCoins, '#ffd600');
     }
     airAngle = 0;
     airTime = 0;
@@ -539,14 +611,14 @@ function updateStunts(sdt) {
         wheelieTimer += sdt;
         stoppieTimer = 0;
         if (wheelieTimer >= 0.85) {
-          triggerStunt('WHEELIE! 🏆', 200, 2, '#ffd600');
+          awardStunt('WHEELIE! 🏆', 200, 2, '#ffd600');
           wheelieTimer = 0;
         }
       } else if (frontGrounded && !rearGrounded) {
         stoppieTimer += sdt;
         wheelieTimer = 0;
         if (stoppieTimer >= 0.85) {
-          triggerStunt('STOPPIE! ⚡', 250, 3, '#00e5ff');
+          awardStunt('STOPPIE! ⚡', 250, 3, '#00e5ff');
           stoppieTimer = 0;
         }
       } else {
@@ -560,10 +632,24 @@ function updateStunts(sdt) {
   }
 }
 
+function awardStunt(label, basePts, coins, col) {
+  const mult = combo.mult || 1;
+  const scorePts = Math.round(basePts * mult);
+  if (mult > 1 && !reducedMotion) shake = Math.max(shake, 2.0 + mult);
+  triggerStunt(label + (mult > 1 ? ' x' + mult.toFixed(1) : ''), scorePts, coins, mult > 1 ? '#ffd600' : col);
+}
+
 function triggerStunt(label, scorePts, coins, col = '#ffd600') {
   stats.stuntScore += scorePts;
   stats.score += scorePts;
   stats.coins += coins;
+  // Stunts are the main nitro economy now: passive regen is deliberately slow,
+  // so flipping/wheelieing is what actually pays for the next boost.
+  const N = CFG.NITRO || {};
+  const before = nitro.meter;
+  const refill = (N.STUNT_REFILL || 14) * (combo.mult || 1);
+  nitro.meter = Math.min(N.MAX || 100, nitro.meter + refill);
+  const gained = Math.round(nitro.meter - before);
   if (coins > 0 && typeof Game.collectCoin === 'function') {
     for (let i = 0; i < coins; i++) Game.collectCoin();
   }
@@ -571,24 +657,144 @@ function triggerStunt(label, scorePts, coins, col = '#ffd600') {
     Game.sound.stunt();
   }
   spawnSparkles(car.x, car.y - 20, 16);
-  Game.toast(`★ ${label} +${scorePts} PTS ★`);
-  stuntPopups.push({
-    text: `${label} +${scorePts}`,
-    x: car.x,
-    y: car.y - 45,
-    col: col,
-    life: 55,
-    maxLife: 55,
-  });
+  Game.toast(`★ ${label} +${scorePts} PTS ★` + (gained > 0 ? ` ⚡+${gained}` : ''));
+  const sp = stuntPopups[stuntPopupCursor];
+  stuntPopupCursor = (stuntPopupCursor + 1) % stuntPopups.length;
+  sp.text = `${label} +${scorePts}` + (gained > 0 ? `  ⚡+${gained}` : '');
+  sp.x = car.x;
+  sp.y = car.y - 45;
+  sp.col = col;
+  sp.life = 55;
+  sp.maxLife = 55;
+}
+
+function updateNitro(sdt, state) {
+  const N = CFG.NITRO || {};
+  const max = N.MAX || 100;
+  const want = state === 'playing' && Game.state === 'playing' && input.boost && stats.fuel > 0 && nitro.meter > 0;
+  nitro.active = !!want;
+  if (want) {
+    nitro.meter = Math.max(0, nitro.meter - (N.DRAIN || 38) * sdt);
+    if (car && car.chassis) {
+      const power = N.POWER || 0.008;
+      // Push horizontally along the terrain slope through the center of mass.
+      // The old code pushed along the car's nose angle, so boosting while
+      // the nose was up acted like a rocket flip instead of forward speed.
+      // Applying at the center keeps the surge from adding pitch torque.
+      const slope = (car.terrain && typeof car.terrain.slopeAt === 'function')
+        ? car.terrain.slopeAt(car.chassis.position.x, 18)
+        : 0;
+      const grounded = car.hasGroundContact ? car.hasGroundContact() : true;
+      // In the air nitro is a weak stabilizer, not a flip machine.
+      const airScale = grounded ? 1 : 0.35;
+      const fx = Math.cos(slope) * power * airScale;
+      const fy = Math.sin(slope) * power * airScale;
+      const com = car.chassis.position;
+      const beforeTorque = car.chassis.torque;
+      Matter.Body.applyForce(car.chassis, com, { x: fx, y: fy });
+      // Matter adds r x F torque when the force point differs from COM by
+      // even a fraction of a pixel. Force it back so boost never pitches.
+      car.chassis.torque = beforeTorque;
+      // Bleed off pitch spin while boosting so a small bump cannot grow
+      // into a full backflip during the surge.
+      const damp = N.PITCH_DAMPING != null ? N.PITCH_DAMPING : 0.06;
+      car.chassis.angularVelocity *= Math.max(0, 1 - damp);
+    }
+    if (!reducedMotion) shake = Math.max(shake, N.SHAKE || 3.4);
+    car.boostGlow = 1;
+  } else {
+    const grounded = car ? car.hasGroundContact() : true;
+    const regen = grounded ? (N.REGEN_GROUND || 16) : (N.REGEN_AIR || 7);
+    nitro.meter = Math.min(max, nitro.meter + regen * sdt);
+    car.boostGlow = Math.max(0, (car.boostGlow || 0) - sdt * 4);
+  }
+  nitro.glow += ((nitro.active ? 1 : 0) - nitro.glow) * Math.min(1, sdt * 8);
+  // exhaust flames + sparks while boosting
+  if (nitro.active && car && !reducedMotion && Math.random() < 0.9) {
+    const a = car.chassis.angle;
+    const w = car.spec.WIDTH || 104;
+    const bx = car.x - Math.cos(a) * (w * 0.55);
+    const by = car.y - Math.sin(a) * (w * 0.55) - 6;
+    spawnNitroFlame(bx, by, a);
+    // Twin side nozzles so the surge reads from a front-on camera angle too.
+    if (Math.random() < 0.55) {
+      spawnNitroFlame(
+        car.x - Math.cos(a) * (w * 0.46) - Math.sin(a) * 16,
+        car.y - Math.sin(a) * (w * 0.46) + Math.cos(a) * 16, a);
+    }
+  }
+  // Speed streaks trailing the car while the boost is lit.
+  if (nitro.glow > 0.25 && car && !reducedMotion && Math.random() < 0.7) {
+    const a = car.chassis.angle;
+    const back = a + Math.PI;
+    const w = (car.spec.WIDTH || 104) * (0.5 + Math.random() * 0.7);
+    const off = (Math.random() - 0.5) * (car.spec.HEIGHT || 24) * 1.6;
+    writeParticle('streak',
+      car.x + Math.cos(back) * w - Math.sin(a) * off,
+      car.y + Math.sin(back) * w + Math.cos(a) * off,
+      Math.cos(back) * (7 + Math.random() * 5), Math.sin(back) * (7 + Math.random() * 5),
+      0, 10 + Math.random() * 8, 14 + Math.random() * 16);
+  }
+  // stunt combo decay (landing opens a window; next air keeps the chain)
+  if (combo.timer > 0) {
+    combo.timer -= sdt;
+    if (combo.timer <= 0) {
+      combo.mult = 1;
+      combo.chain = 0;
+    }
+  }
+}
+
+function spawnNitroFlame(x, y, angle) {
+  const back = angle + Math.PI;
+  for (let i = 0; i < 2; i++) {
+    writeParticle('nitro', x, y,
+      Math.cos(back) * (3 + Math.random() * 4) + (Math.random() - 0.5) * 1.6,
+      Math.sin(back) * (3 + Math.random() * 4) - 1.2 - Math.random(),
+      -0.02, 22 + Math.random() * 10, 5 + Math.random() * 7);
+  }
+  writeParticle('spark', x, y,
+    Math.cos(back) * 2 + (Math.random() - 0.5) * 2,
+    Math.sin(back) * 2 - 1, 0.1, 18 + Math.random() * 8, 3 + Math.random() * 3);
+}
+
+function sampleFuelRate() {
+  fuelSamples.push({ t: runTime, fuel: stats.fuel });
+  const cutoff = runTime - 2.5;
+  while (fuelSamples.length > 2 && fuelSamples[0].t < cutoff) fuelSamples.shift();
+  if (fuelSamples.length >= 2) {
+    const first = fuelSamples[0];
+    const span = Math.max(0.25, runTime - first.t);
+    fuelDrainRate = (first.fuel - stats.fuel) / span;
+  } else {
+    fuelDrainRate = 0;
+  }
+  fuelEta = fuelDrainRate > 0.05 ? stats.fuel / fuelDrainRate : null;
+  const low = maxFuel() * CFG.FUEL.LOW_FRACTION;
+  const soonWindow = CFG.FUEL.ETA_WARN_SECONDS || 5;
+  if (!fuelLowSoonWarned && fuelWarnState === 0 && stats.fuel > low && fuelDrainRate > 0.05) {
+    const secondsToLow = (stats.fuel - low) / fuelDrainRate;
+    if (secondsToLow <= soonWindow) {
+      fuelLowSoonWarned = true;
+      Game.toast('⚠ FUEL BURNING FAST — CHANGE PACE');
+    }
+  }
 }
 
 function updateFuelWarnings() {
-  if (stats.fuel <= 0 && fuelWarnState !== 2) {
-    fuelWarnState = 2;
-    Game.toast('⛽ OUT OF FUEL');
-  } else if (stats.fuel > maxFuel() * 0.25 && fuelWarnState !== 0) {
+  const low = maxFuel() * CFG.FUEL.LOW_FRACTION;
+  const rearm = maxFuel() * CFG.FUEL.REARM_FRACTION;
+  if (stats.fuel > rearm) {
     fuelWarnState = 0;
-  } else if (stats.fuel <= maxFuel() * 0.25 && fuelWarnState !== 1) {
+    fuelLowSoonWarned = false;
+  } else if (stats.fuel <= 0) {
+    if (fuelWarnState !== 2) {
+      fuelWarnState = 2;
+      Game.toast('⛽ OUT OF FUEL');
+    }
+  } else if (stats.fuel <= low && fuelWarnState === 0) {
+    // Cans refill in chunks, so the gauge crosses this line repeatedly: the
+    // warning only re-arms once the tank is back up to REARM_FRACTION.
     fuelWarnState = 1;
     Game.toast('⚠ LOW FUEL');
   }
@@ -597,7 +803,7 @@ function updateFuelWarnings() {
 
 function gameOver(reason) {
   if (Game.state !== 'playing') return;
-  const distance = Math.max(0, (car.x - car.spawnX) / 50);
+  const distance = Math.max(0, (car.x - car.spawnX) / CFG.WORLD.PX_PER_M);
   stats.distance = distance;
   stats.score = stats.coins * CFG.COLLECT.COIN_SCORE +
     Math.floor(distance / CFG.SCORE.DIST_DIV) * CFG.SCORE.DIST_DIV + stats.stuntScore;
@@ -605,7 +811,7 @@ function gameOver(reason) {
     distance,
     coins: stats.coins,
     score: stats.score,
-  });
+  }, car ? car.crashReason : null);
 }
 
 /* ---------------- camera ---------------- */
@@ -617,10 +823,15 @@ function updateCamera(dt, alpha = 1) {
   const pose = interpolatedBodyPose(car.chassis, alpha);
   const rawForwardSpeed = car.forwardSpeed();
   smoothedVx = lerp(smoothedVx, rawForwardSpeed, clamp(1 - Math.pow(0.85, f), 0, 1));
+  // Rising fast means the interesting part of the jump is above the car, so the
+  // camera lifts and pulls back to keep the landing zone in frame.
+  const rise = car.airborne()
+    ? clamp(-car.chassis.velocity.y / 7, 0, 1)
+    : 0;
   const lookTime = 0.24;
   const look = clamp(smoothedVx * lookTime * 60 * CFG.CAMERA.LOOKAHEAD, -60, 120);
   const targetX = pose.x + look;
-  const targetY = pose.y + CFG.CAMERA.Y_OFFSET;
+  const targetY = pose.y + CFG.CAMERA.Y_OFFSET - rise * (CFG.CAMERA.AIR_LIFT || 0);
   const followRateX = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_X, f);
   const followRateY = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_Y, f);
   cam.x = lerp(cam.x, targetX, clamp(followRateX, 0, 1));
@@ -629,7 +840,8 @@ function updateCamera(dt, alpha = 1) {
   const spd = Math.abs(smoothedVx);
   const topSpeed = (car.spec && car.spec.TOP_SPEED) || CFG.CAR.TOP_SPEED;
   const minZoom = CFG.CAMERA.MIN_ZOOM + (reducedMotion ? 0.04 : 0);
-  const tz = map(spd, topSpeed * 0.35, topSpeed, CFG.CAMERA.MAX_ZOOM, minZoom, true);
+  let tz = map(spd, topSpeed * 0.35, topSpeed, CFG.CAMERA.MAX_ZOOM, minZoom, true);
+  tz *= 1 - rise * (CFG.CAMERA.AIR_ZOOM_OUT || 0);
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
 }
 
@@ -677,14 +889,17 @@ function _drawGarageMonster(ctx, spec, cx, cy) {
   const skinId = (typeof Game !== 'undefined' && Game.selectedMonsterSkin) || 'orange';
   const art = MONSTER_ART[skinId] || MONSTER_ART.orange;
 
-  // Scale to fit nicely in canvas
-  const targetW = 260;
+  // Scale from the same collision width used in-game so previews are comparable.
+  const targetW = (spec.WIDTH || 104) * 1.8;
   const spriteNatW = art.body.w;
   const drawScale = targetW / spriteNatW;
+  const inGameScale = (spec.WHEEL_X * 2) / (art.frontX - art.rearX);
+  const garageZoom = drawScale / inGameScale;
 
   const bodyW = art.body.w * drawScale;
   const bodyH = art.body.h * drawScale;
-  const wheelD = art.wheel.w * drawScale;
+  // Match in-game wheel diameter, not the crop's raw imported pixels.
+  const wheelD = (spec.WHEEL_R || 36) * 2 * (spec.WHEEL_DRAW_SCALE || 1) * garageZoom;
 
   // Position body
   const bodyX = cx - bodyW / 2;
@@ -712,13 +927,16 @@ function _drawGarageClimber(ctx, spec, cx, cy) {
   const body = CAR_ART.body;
   const wheel = CAR_ART.wheel;
 
-  const targetW = 220;
+  const targetW = (spec.WIDTH || 104) * 1.8;
   const drawScale = targetW / body.w;
+  const inGameScale = (spec.WHEEL_X * 2) / (CAR_ART.frontAxleX - CAR_ART.rearAxleX);
+  const garageZoom = drawScale / inGameScale;
 
   const bodyW = body.w * drawScale;
   const bodyH = body.h * drawScale;
   const wheelScale = spec.WHEEL_DRAW_SCALE || 1;
-  const wheelD = wheel.w * drawScale * wheelScale;
+  // Match the in-game wheel diameter so the garage sprite does not get inflated tires.
+  const wheelD = (spec.WHEEL_R || 14) * 2 * wheelScale * garageZoom;
 
   const bodyX = cx - bodyW / 2;
   const bodyY = cy - bodyH / 2 - wheelD * 0.15;
@@ -756,7 +974,7 @@ function _drawGarageVector(ctx, spec, cx, cy) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  const scale = 2.2;
+  const scale = 1.8;
   ctx.scale(scale, scale);
 
   const W = spec.WIDTH || 80;
@@ -951,6 +1169,19 @@ function draw() {
   const now = millis();
   const dt = Math.min(now - lastFrame, 80);
   lastFrame = now;
+  if (perf.enabled) {
+    perf.frames++;
+    perf.worst = Math.max(perf.worst * 0.98, dt);
+    if (now - perf.last >= 500) {
+      perf.fps = Math.round(perf.frames * 1000 / Math.max(1, now - perf.last));
+      perf.frames = 0;
+      perf.last = now;
+      if (perfEl) {
+        const mem = performance && performance.memory ? ` mem:${Math.round(performance.memory.usedJSHeapSize / 1048576)}MB` : '';
+        perfEl.textContent = `fps:${perf.fps} frame:${dt.toFixed(1)}ms worst:${perf.worst.toFixed(1)}ms parts:${particles.filter(p => p.life > 0).length}${mem}`;
+      }
+    }
+  }
   const state = Game.state;
 
   if (state !== 'playing' && state !== 'crashing') {
@@ -973,7 +1204,7 @@ function draw() {
   updateParticles(dt);
 
   if (state === 'playing' && Game.state === 'playing') {
-    stats.distance = Math.max(0, (car.x - car.spawnX) / 50);
+    stats.distance = Math.max(0, (car.x - car.spawnX) / CFG.WORLD.PX_PER_M);
     stats.score = stats.coins * CFG.COLLECT.COIN_SCORE +
       Math.floor(stats.distance / CFG.SCORE.DIST_DIV) * CFG.SCORE.DIST_DIV + stats.stuntScore;
     const biome = terrain.biomeAt(car.x);
@@ -989,8 +1220,10 @@ function draw() {
       biome: biome.name,
       fuel: stats.fuel,
       fuelPercent: (stats.fuel / maxFuel()) * 100,
+      fuelRate: fuelDrainRate,
+      fuelEta: fuelEta,
       speed: kmh,
-      topSpeed: car.spec.TOP_SPEED * 60 / 50 * 3.6,
+      topSpeed: car.spec.TOP_SPEED * 60 / CFG.WORLD.PX_PER_M * 3.6,
     });
     Game.sound.updateEngine(kmh, car.driveState);
   } else {
@@ -1031,8 +1264,9 @@ function drawStuntPopups(dt) {
   textAlign(CENTER, CENTER);
   textFont('Barlow Condensed, system-ui, sans-serif');
   textStyle(BOLD);
-  for (let i = stuntPopups.length - 1; i >= 0; i--) {
+  for (let i = 0; i < stuntPopups.length; i++) {
     const sp = stuntPopups[i];
+    if (sp.life <= 0) continue;
     sp.y -= 1.1 * f;
     sp.life -= f;
     const k = Math.max(0, sp.life / sp.maxLife);
@@ -1047,7 +1281,6 @@ function drawStuntPopups(dt) {
     textSize(20);
     text(sp.text, 0, 0);
     pop();
-    if (sp.life <= 0) stuntPopups.splice(i, 1);
   }
 }
 
@@ -1086,26 +1319,33 @@ function drawParallax() {
     const y = c.y - (cam.y - CFG.TERRAIN.BASE_Y) * yParallax;
     drawCloud(x, y, c.s, c.layer, c.type || 0, palette);
   }
-  const far = lerpColor(palette.far, palette.skyBottom, 0.55);
-  const mid = lerpColor(palette.far, palette.near, 0.45);
+  const far = lerpColor(palette.far, palette.skyBottom, 0.62);
+  const mid = lerpColor(palette.far, palette.near, 0.42);
   const near = lerpColor(palette.near, palette.dirtDeep, 0.12);
-  drawHillLayer(0.06, height * 0.62, 110, far, 1500, 3);
-  drawHillLayer(0.12, height * 0.71, 80, mid, 980, 13);
-  drawHillLayer(0.20, height * 0.81, 55, lerpColor(mid, near, 0.45), 660, 23);
-  const haze = drawingContext.createLinearGradient(0, height * 0.42, 0, height * 0.84);
+  // Four bands sitting above the collision surface. They used to be pinned at
+  // 0.62-0.81 of the screen height, which put all of them underneath the ground
+  // polygon: the background read as one flat haze band instead of distance.
+  // Wavelengths are kept short enough that 2-3 peaks are on screen at once,
+  // which is what makes the distance read as rolling hills rather than a wall.
+  drawHillLayer(0.04, height * 0.40, 120, far, 700, 3);
+  drawHillLayer(0.09, height * 0.50, 86, mid, 520, 13);
+  drawHillLayer(0.16, height * 0.60, 62, lerpColor(mid, near, 0.55), 380, 23);
+  drawHillLayer(0.24, height * 0.70, 42, near, 280, 37);
+  // Thin atmospheric wash just above the ground line to seat the layers.
+  const haze = drawingContext.createLinearGradient(0, height * 0.36, 0, height * 0.62);
   haze.addColorStop(0, 'rgba(255,255,255,0)');
-  haze.addColorStop(0.48, palette.skyBottom.toString());
+  haze.addColorStop(0.6, palette.skyBottom.toString());
   haze.addColorStop(1, 'rgba(255,255,255,0)');
   drawingContext.save();
-  drawingContext.globalAlpha = 0.11;
+  drawingContext.globalAlpha = 0.09;
   drawingContext.fillStyle = haze;
-  drawingContext.fillRect(0, height * 0.42, width, height * 0.42);
+  drawingContext.fillRect(0, height * 0.36, width, height * 0.26);
   drawingContext.restore();
 }
 
 function terrainPaletteAt(x) {
   const biomes = CFG.TERRAIN.BIOMES;
-  const keys = ['skyTop', 'skyBottom', 'dirt', 'dirtDeep', 'surface', 'surfaceEdge', 'far', 'near'];
+  const keys = ['skyTop', 'skyBottom', 'dirt', 'dirtDeep', 'surface', 'surfaceEdge', 'surfaceDeep', 'far', 'near'];
   const palette = {};
   for (const key of keys) palette[key] = color(biomes[0][key]);
   const blend = CFG.TERRAIN.BIOME_BLEND;
@@ -1335,7 +1575,10 @@ function extendTerrainSpriteChain(rightX) {
 function drawGroundTexture(count, bottom, palette) { return; }
 
 function drawGroundSprites(count, bottom) {
-  if (!terrainSpriteSheet || terrainSpriteSheet.naturalWidth < 1) return;
+  // The collision mesh is sampled at the same points below.  Sprite tiles have
+  // different baked slopes and create visible seams/floating wedges, so the
+  // ground is intentionally rendered as one continuous illustrated surface.
+  return;
   const left = terrainPts[0].x;
   const right = terrainPts[count - 1].x;
   extendTerrainSpriteChain(right);
@@ -1494,17 +1737,124 @@ function drawTerrain() {
   }
   ctx.restore();
 
-  // ---- 6. fallback surface band (only if sprite sheet not loaded) ----
-  if (!terrainSpriteSheet || terrainSpriteSheet.naturalWidth < 1) {
-    noStroke();
-    fill(palette.surface);
-    beginShape();
-    for (let i = 0; i < count; i++) vertex(terrainPts[i].x, terrainPts[i].y);
-    for (let i = count - 1; i >= 0; i--) vertex(terrainPts[i].x, terrainPts[i].y + 18);
-    endShape(CLOSE);
+  // ---- 6. continuous grassy cap, aligned to the collision samples ----
+  // The cap is a smooth wavy band, not per-vertex jitter: two long sine lobes
+  // give the rounded, scalloped underside of a Hill Climb style tile strip,
+  // while a per-point hash used to make the lip look like torn paper.
+  const grassDeep = (palette.surfaceDeep || palette.surface);
+  const lipAt = (gx) => 21
+    + Math.sin(gx * 0.0108 + runSeed * 0.7) * 6.5
+    + Math.sin(gx * 0.0041 + 1.9) * 4.5;
+
+  noStroke();
+  fill(palette.surface);
+  beginShape();
+  for (let i = 0; i < count; i++) vertex(terrainPts[i].x, terrainPts[i].y);
+  for (let i = count - 1; i >= 0; i--) {
+    vertex(terrainPts[i].x, terrainPts[i].y + lipAt(terrainPts[i].x));
+  }
+  endShape(CLOSE);
+
+  // Darker underside gives the grass visible thickness instead of reading as a
+  // 2px outline drawn on the dirt.
+  fill(grassDeep);
+  beginShape();
+  for (let i = 0; i < count; i++) {
+    const gx = terrainPts[i].x;
+    vertex(gx, terrainPts[i].y + lipAt(gx) - 9 - Math.sin(gx * 0.0072 + 2.4) * 2.5);
+  }
+  for (let i = count - 1; i >= 0; i--) {
+    vertex(terrainPts[i].x, terrainPts[i].y + lipAt(terrainPts[i].x));
+  }
+  endShape(CLOSE);
+
+  // Warm topsoil band hugging the grass line: the layered HCR-style dirt read.
+  // Kept thin and desaturated toward the dirt itself; tinting it toward the
+  // lime surfaceEdge turned the whole earth profile olive.
+  const topsoil = lerpColor(palette.dirt, color(255, 255, 255), 0.16);
+  fill(topsoil);
+  beginShape();
+  for (let i = 0; i < count; i++) {
+    const gx = terrainPts[i].x;
+    vertex(gx, terrainPts[i].y + lipAt(gx));
+  }
+  for (let i = count - 1; i >= 0; i--) {
+    const gx = terrainPts[i].x;
+    vertex(gx, terrainPts[i].y + lipAt(gx) + 30 + Math.sin(gx * 0.0052 + 0.6) * 9);
+  }
+  endShape(CLOSE);
+
+  // Sunlit top edge: bold light line + thin white inner gloss for readability.
+  noFill();
+  stroke(palette.surfaceEdge);
+  strokeWeight(6);
+  beginShape();
+  for (let i = 0; i < count; i++) vertex(terrainPts[i].x, terrainPts[i].y + 1);
+  endShape();
+  stroke(255, 255, 255, 70);
+  strokeWeight(1.5);
+  beginShape();
+  for (let i = 0; i < count; i++) vertex(terrainPts[i].x, terrainPts[i].y + 4.5);
+  endShape();
+  noStroke();
+
+  // ---- 6a. grass fringe: soft tufts leaning with the slope ----
+  const grassStep = 11;
+  const gStart = Math.floor((left - 40) / grassStep) * grassStep;
+  for (let gx = gStart; gx <= right + 40; gx += grassStep) {
+    const h0 = hash1(gx * 0.731 + runSeed * 1.7);
+    if (h0 < 0.14) continue; // sparse bald patches keep it natural
+    const gy = terrain.heightAt(gx);
+    const slope = terrain.slopeAt(gx, 10);
+    const lean = -slope * 30;
+    const blades = 4 + Math.floor(h0 * 3); // 4-6 blades per tuft
+    for (let b = 0; b < blades; b++) {
+      const hb = hash1(gx * 1.37 + b * 91.7);
+      const hgt = 8 + hb * 11;
+      const bx = gx + (hb - 0.5) * 11;
+      const tipX = bx + lean * (0.6 + hb * 0.4) + (hb - 0.5) * 11;
+      const tipY = gy + 4 - hgt;
+      const midY = gy + 4 - hgt * 0.5;
+      const midX = bx + (tipX - bx) * 0.5;
+      // Full blade in the surface tone, lit upper half in the edge tone. That
+      // two-tone split is what makes the fringe read as soft grass rather than
+      // a row of dark spikes.
+      stroke(palette.surface);
+      strokeWeight(2.6);
+      line(bx, gy + 4, tipX, tipY);
+      stroke(palette.surfaceEdge);
+      strokeWeight(1.7);
+      line(midX, midY, tipX, tipY);
+    }
+    // occasional soft moss clump hanging below the lip
+    if (h0 > 0.88) {
+      noStroke();
+      fill(grassDeep);
+      const len = 5 + h0 * 7;
+      ellipse(gx, gy + lipAt(gx) + len * 0.35, 8, len);
+    }
   }
 
-  // ---- 6b. streamed sprite crust on top ----
+  // ---- 6b. dirt texture: speckles + embedded stones in the earth band ----
+  for (let i = 0; i < count; i += 2) {
+    const gx = terrainPts[i].x, gy = terrainPts[i].y;
+    const h1 = hash1(gx * 0.617 + runSeed * 0.7);
+    if (h1 < 0.42) continue;
+    const dy = gy + 30 + hash1(gx * 0.911) * 130;
+    if (dy > bottom) continue;
+    noStroke();
+    if (h1 > 0.80) {
+      fill(255, 255, 255, 40);
+      ellipse(gx, dy, 13 + h1 * 9, 8 + h1 * 5);
+      fill(0, 0, 0, 36);
+      ellipse(gx, dy + 3, 13 + h1 * 9, 5);
+    } else {
+      if (h1 > 0.60) fill(0, 0, 0, 33);
+      else fill(255, 255, 255, 22);
+      ellipse(gx, dy, 5 + h1 * 8, 3.5 + h1 * 4);
+    }
+  }
+  // ---- 6c. streamed sprite crust on top ----
   drawGroundSprites(count, bottom);
 }
 /* ---------------- collectibles ---------------- */
@@ -1670,6 +2020,32 @@ function drawParticles() {
     } else if (p.type === 'smoke') {
       fill(88, 88, 96, 120 * k);
       circle(p.x, p.y, p.size * (2.2 - k));
+    } else if (p.type === 'streak') {
+      // nitro speed line: a thin cyan bar fading out behind the car
+      drawingContext.save();
+      drawingContext.globalAlpha = Math.min(1, k * 1.2) * 0.75;
+      drawingContext.strokeStyle = '#b6f3ff';
+      drawingContext.lineWidth = 2;
+      drawingContext.lineCap = 'round';
+      drawingContext.beginPath();
+      drawingContext.moveTo(p.x, p.y);
+      drawingContext.lineTo(p.x - p.vx * 2.6, p.y - p.vy * 2.6);
+      drawingContext.stroke();
+      drawingContext.restore();
+    } else if (p.type === 'nitro') {
+      // hot core (gold) -> cyan edge over life: k goes 1 (birth) -> 0 (death)
+      const rr = Math.round(255 * (1 - k) + 0 * k);
+      const gg = Math.round(214 * (1 - k) + 229 * k);
+      const bb = Math.round(0 * (1 - k) + 255 * k);
+      drawingContext.save();
+      drawingContext.globalAlpha = Math.min(1, k * 1.4);
+      drawingContext.shadowColor = '#00e5ff';
+      drawingContext.shadowBlur = 16;
+      fill(rr, gg, bb, 235 * k);
+      circle(p.x, p.y, p.size * k + 2.5);
+      fill(255, 255, 255, 200 * k);
+      circle(p.x, p.y, (p.size * k + 2.5) * 0.45);
+      drawingContext.restore();
     } else {
       fill(255, 232, 130, 230 * k);
       circle(p.x, p.y, p.size * k + 1);
@@ -1677,7 +2053,8 @@ function drawParticles() {
   }
 }
 
-function drawVignette() {
+function refreshVignette() {
+  if (!drawingContext) return;
   const ctx = drawingContext;
   const cx = width / 2, cy = height / 2;
   const g = ctx.createRadialGradient(
@@ -1685,7 +2062,13 @@ function drawVignette() {
     cx, cy, Math.max(width, height) * 0.72);
   g.addColorStop(0, 'rgba(0,0,0,0)');
   g.addColorStop(1, 'rgba(4,8,18,0.38)');
-  ctx.fillStyle = g;
+  vignetteGradient = g;
+}
+
+function drawVignette() {
+  const ctx = drawingContext;
+  if (!vignetteGradient) refreshVignette();
+  ctx.fillStyle = vignetteGradient;
   ctx.fillRect(0, 0, width, height);
 }
 
@@ -1729,7 +2112,10 @@ function keyPressed() {
 }
 
 function windowResized() {
+  pixelDensity(Math.min(2, displayDensity()));
   resizeCanvas(windowWidth, windowHeight);
+  vignetteGradient = null;
+  refreshVignette();
 }
 /* ---------------- car ---------------- */
 
@@ -1822,7 +2208,64 @@ function drawSuspension(alpha) {
   }
 }
 
+// Twin exhaust cones drawn behind the car. The particle system alone was too
+// sparse to sell a boost at speed, so the glow is anchored to the body and the
+// particles only add the sparks.
+function drawBoostFlames(alpha = 1) {
+  const glow = nitro.glow;
+  if (!car || glow <= 0.02) return;
+  const spec = car.spec || CFG.CAR;
+  const pose = interpolatedBodyPose(car.chassis, alpha);
+  const cos = Math.cos(pose.angle), sin = Math.sin(pose.angle);
+  const w = spec.WIDTH || 104;
+  const h = spec.HEIGHT || 24;
+  const flicker = reducedMotion ? 0.92 : (0.82 + 0.18 * Math.sin(effectTime * 46) + Math.random() * 0.08);
+  const reach = (44 + w * 0.46) * glow * flicker;
+
+  const ctx = drawingContext;
+  ctx.save();
+  ctx.translate(pose.x, pose.y);
+  ctx.rotate(pose.angle);
+  for (let i = 0; i < 2; i++) {
+    const ox = -w * (i === 0 ? 0.58 : 0.46);
+    const oy = (i === 0 ? 5 : -h * 0.30);
+    const len = reach * (i === 0 ? 1 : 0.74);
+    const spread = h * 0.55;
+    const g = ctx.createLinearGradient(ox, oy, ox - len, oy);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.18, 'rgba(170,248,255,0.85)');
+    g.addColorStop(0.55, 'rgba(0,200,255,0.42)');
+    g.addColorStop(1, 'rgba(0,110,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy - spread * 0.32);
+    ctx.quadraticCurveTo(ox - len * 0.55, oy - spread * 0.50, ox - len, oy);
+    ctx.quadraticCurveTo(ox - len * 0.55, oy + spread * 0.50, ox, oy + spread * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    // White-hot inner core so the plume has a readable centre at speed.
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(ox, oy - spread * 0.16);
+    ctx.quadraticCurveTo(ox - len * 0.32, oy, ox - len * 0.55, oy);
+    ctx.quadraticCurveTo(ox - len * 0.32, oy, ox, oy + spread * 0.16);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Body-wide cyan bloom while boosting.
+  ctx.globalCompositeOperation = 'lighter';
+  const bloom = ctx.createRadialGradient(0, 0, 4, 0, 0, w * 0.9);
+  bloom.addColorStop(0, 'rgba(0,229,255,0.30)');
+  bloom.addColorStop(1, 'rgba(0,229,255,0)');
+  ctx.fillStyle = bloom;
+  ctx.beginPath();
+  ctx.arc(0, 0, w * 0.9, 0, TWO_PI);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawCar(alpha = 1) {
+  drawBoostFlames(alpha);
   const spec = (car && car.spec) || CFG.CAR;
   const chassisPose = interpolatedBodyPose(car.chassis, alpha);
 

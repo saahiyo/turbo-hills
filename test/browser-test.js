@@ -31,11 +31,12 @@ function check(name, condition, detail) {
       return elements.get(id);
     },
   };
+  const cfg = new Function(read('js/config.js') + '\nreturn CFG;')();
   const storage = { getItem() { return null; }, setItem() {} };
   const gameCode = read('js/game.js');
-  const Game = new Function('window', 'document', 'localStorage', 'matchMedia', 'clamp',
+  const Game = new Function('window', 'document', 'localStorage', 'matchMedia', 'CFG', 'clamp',
     'setTimeout', 'clearTimeout', gameCode + '\nreturn Game;')(
-      {}, document, storage, () => ({ matches: false }), (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+      {}, document, storage, () => ({ matches: false }), cfg, (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
       fakeSetTimeout, fakeClearTimeout);
 
   Game.state = 'playing';
@@ -125,28 +126,54 @@ function check(name, condition, detail) {
 
   toasts.length = 0;
   api.setTerrain({ removeCollectible() {} });
-  api.setFuel(90);
+  const fuelCfg = cfgApi.CFG.FUEL;
+  const start = 90;
+  const expectedGain = Math.min(fuelCfg.MAX, start + fuelCfg.CAN_AMOUNT) - start;
+  api.setFuel(start);
   api.collideFuel();
-  check('fuel toast reports actual amount gained', api.getFuel() === 100 && toasts[0] === '⛽ +10', toasts[0]);
+  check('fuel toast reports actual amount gained',
+    api.getFuel() === start + expectedGain && toasts[0] === '⛽ +' + Math.round(expectedGain), toasts[0]);
   toasts.length = 0;
   api.collideFuel();
   check('full tank fuel toast reports no gain', toasts[0] === '⛽ TANK FULL', toasts[0]);
 
   toasts.length = 0;
-  api.setFuel(24);
+  api.setFuel(fuelCfg.MAX * fuelCfg.LOW_FRACTION - 1);
   api.checkFuelWarnings();
   api.setFuel(0);
   api.checkFuelWarnings();
   check('fuel warnings identify low and empty states',
     toasts[0] === '⚠ LOW FUEL' && toasts[1] === '⛽ OUT OF FUEL', toasts.join(' | '));
+  toasts.length = 0;
+  // Cans make the gauge cross the low line repeatedly, so the warning must fire
+  // once and stay quiet until the tank is genuinely topped back up.
+  api.setFuel(fuelCfg.MAX * fuelCfg.REARM_FRACTION + 1);
+  api.checkFuelWarnings();
+  api.setFuel(fuelCfg.MAX * fuelCfg.LOW_FRACTION - 1);
+  api.checkFuelWarnings();
+  api.setFuel(fuelCfg.MAX * fuelCfg.LOW_FRACTION + 1);
+  api.checkFuelWarnings();
+  api.setFuel(fuelCfg.MAX * fuelCfg.LOW_FRACTION - 1);
+  api.checkFuelWarnings();
+  check('low fuel warning fires once and does not repeat while the gauge hovers low',
+    toasts.length === 1 && toasts[0] === '⚠ LOW FUEL', toasts.join(' | '));
+
+  toasts.length = 0;
+  api.setFuel(fuelCfg.MAX * fuelCfg.REARM_FRACTION + 1);
+  api.checkFuelWarnings();
+  api.setFuel(fuelCfg.MAX * fuelCfg.LOW_FRACTION - 1);
+  api.checkFuelWarnings();
+  check('low fuel warning re-arms after a refill',
+    toasts.length === 1 && toasts[0] === '⚠ LOW FUEL', toasts.join(' | '));
   window.Cargame.touch.gas = true;
   window.Cargame.touch.brake = true;
   window.Cargame.touch.left = true;
   window.Cargame.touch.right = true;
+  window.Cargame.touch.boost = true;
   const cleared = api.clearInput();
   check('restart and visibility input clearing resets touch flags',
-    !cleared.touch.gas && !cleared.touch.brake && !cleared.touch.left && !cleared.touch.right &&
-    !cleared.input.gas && !cleared.input.brake && !cleared.input.left && !cleared.input.right);
+    !cleared.touch.gas && !cleared.touch.brake && !cleared.touch.left && !cleared.touch.right && !cleared.touch.boost &&
+    !cleared.input.gas && !cleared.input.brake && !cleared.input.left && !cleared.input.right && !cleared.input.boost && !cleared.input.boosting);
 
   let showcaseErrors = 0;
   for (const v of ['climber', 'monster', 'buggy', 'moto']) {

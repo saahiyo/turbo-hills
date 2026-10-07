@@ -110,11 +110,17 @@ class Car {
     this.wheelSpin = 0;
     this.throttle = 0;
     this.brakeCommand = 0;
+    // Braking is deliberately a two-stage action: shed forward speed first,
+    // then select reverse after a short stopped/deadband hold.  Keeping this
+    // state separate from throttle makes the transition predictable on hills.
+    this.brakeHoldTimer = 0;
     this.spool = 0.9;
+    this.boostGlow = 0;
     this.launchLevel = 0;
     this.driveState = 0;
     this.coyoteTimer = 0;
     this.landingTransient = 0;
+    this.invertTimer = 0;
     this.driveForce = { x: 0, y: 0 };
     this.driveVelocity = { x: 0, y: 0 };
     this.suspensionState = {
@@ -135,7 +141,7 @@ class Car {
   get angle() { return this.chassis.angle; }
 
   speedKmh() {
-    return Math.abs(this.forwardSpeed()) * 60 / 50 * 3.6;
+    return Math.abs(this.forwardSpeed()) * 60 / CFG.WORLD.PX_PER_M * 3.6;
   }
 
   forwardSpeed() {
@@ -177,8 +183,10 @@ class Car {
   applySuspensionForces(dt = CFG.PHYSICS.STEP / 1000) {
     for (let i = 0; i < this.axles.length; i++) {
       const state = this.suspensionState[i === 0 ? 'rear' : 'front'];
-      state.impactVelocity += (-state.impactOffset * 120 - state.impactVelocity * 18) * dt;
-      state.impactOffset = clamp(state.impactOffset + state.impactVelocity * dt, -3.2, 1.4);
+      // Wider impact band than the old -3.2..1.4 so a hard landing visibly
+      // compresses the springs instead of instantly bottoming them out.
+      state.impactVelocity += (-state.impactOffset * 105 - state.impactVelocity * 15) * dt;
+      state.impactOffset = clamp(state.impactOffset + state.impactVelocity * dt, -4.4, 2.0);
       const travel = state.travel;
       const atStop = travel < this.suspension.minLength || travel > this.suspension.maxLength;
       this.axles[i].stiffness = atStop ? 1 : this.suspension.stiffness;
@@ -195,11 +203,11 @@ class Car {
     const front = this.suspensionState.front;
     const primary = wheel === this.wheelRear ? rear : front;
     const secondary = primary === rear ? front : rear;
-    const compression = clamp(severity, 0, 1) * 2.6;
+    const compression = clamp(severity, 0, 1) * 3.2;
     primary.impactOffset = Math.min(primary.impactOffset, -compression);
-    primary.impactVelocity -= severity * 1.8;
+    primary.impactVelocity -= severity * 2.2;
     secondary.impactOffset = Math.min(secondary.impactOffset, -compression * 0.65);
-    secondary.impactVelocity -= severity * 1.1;
+    secondary.impactVelocity -= severity * 1.4;
   }
 
   updateTelemetry(dt) {
@@ -260,8 +268,9 @@ class Car {
     this.driveState = 0;
 
     if (gas && groundedCount) {
+      this.brakeHoldTimer = 0;
       const reversing = forwardSpeed < -0.35;
-      const speedLimit = c.TOP_SPEED * (reversing ? 0.5 : 1);
+      const speedLimit = c.TOP_SPEED * (reversing ? 0.5 : (input.boosting ? (CFG.NITRO.BOOST_TOP_MULT || 1.65) : 1));
       const speedRatio = Math.abs(forwardSpeed) / speedLimit;
       const taper = 1 - smoothstep(0.64, 1.04, speedRatio);
       const launch = 0.90 + this.spool * 0.16;
@@ -273,15 +282,37 @@ class Car {
       traction = 1 - clamp((Math.max(0, slip) - 1.5) / 12, 0, 0.68);
       this.driveState = this.throttle * (reversing ? -0.6 : 1);
     } else if (brake && groundedCount) {
-      if (forwardSpeed > 0.45) {
-        // 1. Moving forward: Brake firmly to a halt
-        const speedRatio = Math.min(1, forwardSpeed / c.TOP_SPEED);
-        const taper = 1 - smoothstep(0.80, 1.15, speedRatio);
-        driveTaper = taper;
-        driveTorque = -reverseTorque * 1.5 * this.brakeCommand * taper;
+      // Do not apply reverse torque while the vehicle is still travelling
+      // forwards.  The old behaviour selected reverse at 0.45px/frame,
+      // making a tap of the brake cause an abrupt gear kick on slopes.
+      const stopBand = 0.12;
+      if (forwardSpeed > stopBand) {
+        this.brakeHoldTimer = 0;
         this.driveState = -this.brakeCommand * 0.35;
-      } else {
-        // 2. Stopped or rolling backward: FULL REVERSE GEAR (Back Gear)
+        const cos = Math.cos(this.chassis.angle), sin = Math.sin(this.chassis.angle);
+        const decel = Math.min(0.20 * this.brakeCommand * dt * 60, forwardSpeed);
+        this.driveVelocity.x = this.chassis.velocity.x - cos * decel;
+        this.driveVelocity.y = this.chassis.velocity.y - sin * decel;
+        M.Body.setVelocity(this.chassis, this.driveVelocity);
+      } else if (forwardSpeed > -stopBand) {
+        // Hold the car in neutral briefly at zero so braking never flips the
+        // sign of velocity in one frame.  Continued brake input then engages
+        // reverse intentionally.
+        this.brakeHoldTimer += dt;
+        this.driveState = 0;
+        const cos = Math.cos(this.chassis.angle), sin = Math.sin(this.chassis.angle);
+        const along = this.chassis.velocity.x * cos + this.chassis.velocity.y * sin;
+        if (Math.abs(along) > 0.01) {
+          this.driveVelocity.x = this.chassis.velocity.x - cos * along;
+          this.driveVelocity.y = this.chassis.velocity.y - sin * along;
+          M.Body.setVelocity(this.chassis, this.driveVelocity);
+        }
+        if (this.brakeHoldTimer < 0.10) driveTorque = 0;
+      }
+
+      if (forwardSpeed <= -stopBand || this.brakeHoldTimer >= 0.10) {
+        // Reverse gear is available only after the neutral hold (or when the
+        // car is already rolling backward).
         const reverseLimit = c.TOP_SPEED * 0.48; // Max reverse speed ~28 km/h
         const speedRatio = Math.abs(forwardSpeed) / reverseLimit;
         const taper = 1 - smoothstep(0.70, 1.05, speedRatio);
@@ -293,6 +324,8 @@ class Car {
         traction = 1 - clamp((Math.max(0, slip) - 1.5) / 12, 0, 0.68);
         this.driveState = -this.brakeCommand * 0.75;
       }
+    } else {
+      this.brakeHoldTimer = 0;
     }
 
     if (driveTorque) {
@@ -310,20 +343,15 @@ class Car {
         this.driveForce.x = Math.cos(this.chassis.angle) * forwardForce;
         this.driveForce.y = Math.sin(this.chassis.angle) * forwardForce;
         M.Body.applyForce(this.chassis, this.chassis.position, this.driveForce);
-      } else if (brake && forwardSpeed <= 0.45) {
+      } else if (brake && (forwardSpeed <= -0.12 || this.brakeHoldTimer >= 0.10)) {
         // Reverse assist thrust (enables reversing up hills and over obstacles)
         const baseRevForce = c.REVERSE_FORCE || -0.018;
         const reverseForce = baseRevForce * this.brakeCommand * driveTaper * (0.65 + 0.35 * groundedCount / 2);
         this.driveForce.x = Math.cos(this.chassis.angle) * reverseForce;
         this.driveForce.y = Math.sin(this.chassis.angle) * reverseForce;
         M.Body.applyForce(this.chassis, this.chassis.position, this.driveForce);
-      } else if (brake && forwardSpeed > 0.45) {
-        // Smooth forward braking deceleration
-        const brakeDecel = Math.min(0.20 * this.brakeCommand, forwardSpeed);
-        const cos = Math.cos(this.chassis.angle), sin = Math.sin(this.chassis.angle);
-        this.driveVelocity.x = this.chassis.velocity.x - cos * brakeDecel;
-        this.driveVelocity.y = this.chassis.velocity.y - sin * brakeDecel;
-        M.Body.setVelocity(this.chassis, this.driveVelocity);
+      } else if (brake && forwardSpeed > 0.12) {
+        // Forward braking is handled above without powered wheel torque.
       } else if (gas && forwardSpeed < -0.35) {
         // Gas applied while rolling backward halts reverse quickly
         const deltaForward = Math.min(0.04 * this.throttle, Math.abs(forwardSpeed));
@@ -346,7 +374,12 @@ class Car {
       const deadzone = 0.11;
       if (Math.abs(dev) > deadzone) {
         const excess = dev > 0 ? dev - deadzone : dev + deadzone;
-        let fade = clamp(1 - Math.abs(this.chassis.angularVelocity) / 0.18 - this.landingTransient * 0.65, 0, 1);
+        let fade = clamp(1 - Math.abs(this.chassis.angularVelocity) / 0.22, 0, 1);
+        // The landing transient used to *cancel* the levelling assist, which is
+        // exactly when the car needs it most: every landing became a nose-dive
+        // that either scraped the roof or rolled the rig. Instead the assist
+        // gets a small boost while the springs are still rebounding.
+        fade = clamp(fade * (1 + this.landingTransient * 0.45), 0, 1.25);
         if ((input.left && excess < 0) || (input.right && excess > 0)) {
           fade = 0;
         }
@@ -362,9 +395,12 @@ class Car {
         const slope = this.terrain.slopeAt(this.chassis.position.x, 18);
         const dv = Math.atan2(Math.sin(this.chassis.angle - slope), Math.cos(this.chassis.angle - slope));
         const airH = this.terrain.heightAt(this.chassis.position.x) - this.chassis.position.y;
-        if (Math.abs(dv) < 2.5) {
-          this.chassis.torque -= dv * 0.04;
-          if (airH > 35) this.chassis.torque -= this.chassis.angularVelocity * 0.02;
+        // A small landing assist is useful near the ground, but applying it
+        // throughout a jump acts like invisible glue and flattens honest air
+        // time.  Only assist while descending into a plausible landing zone.
+        if (airH > 28 && airH < 190 && this.chassis.velocity.y > 0.3 && Math.abs(dv) < 2.5) {
+          this.chassis.torque -= dv * 0.055;
+          this.chassis.torque -= this.chassis.angularVelocity * 0.02;
         }
       }
     } else {
@@ -431,6 +467,7 @@ class Car {
       this.headTimer += dt;
       if (this.headTimer >= c.HEAD_GRACE) {
         this.dead = true;
+        this.crashReason = 'roof';
         return 'crash';
       }
     } else {
@@ -443,15 +480,26 @@ class Car {
     const dev0 = Math.abs(Math.atan2(Math.sin(a - slope), Math.cos(a - slope)));
     const absAngle = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 
-    // Inverted on ground (accounting for vehicle roof height so tall vehicles like Monster Truck crash reliably)
+    // Inverted on ground (accounting for vehicle roof height so tall vehicles like Monster Truck crash reliably).
+    // A brief flip is recoverable: only kill the run if the car stays
+    // upside-down near the ground past INVERT_GRACE, so a boost wobble or
+    // stunt landing gets a second chance instead of an instant game over.
     if ((dev0 > Math.PI / 2 || absAngle > 1.85) && py > surf - (roofH + 16)) {
-      this.dead = true;
-      return 'crash';
+      const grace = (CFG.NITRO && CFG.NITRO.INVERT_GRACE) || 0.6;
+      this.invertTimer = (this.invertTimer || 0) + dt;
+      if (this.invertTimer >= grace) {
+        this.dead = true;
+        this.crashReason = 'inverted';
+        return 'crash';
+      }
+    } else {
+      this.invertTimer = 0;
     }
 
     // Fell off world
     if (py > surf + c.FALL_MARGIN) {
       this.dead = true;
+      this.crashReason = 'fall';
       return 'crash';
     }
 
@@ -461,6 +509,7 @@ class Car {
       this.rollTimer += dt;
       if (this.rollTimer >= c.ROLL_GRACE) {
         this.dead = true;
+        this.crashReason = 'rollover';
         return 'crash';
       }
     } else {
@@ -475,6 +524,7 @@ class Car {
       this.stallTimer += dt;
       if (this.stallTimer >= CFG.FUEL.STOP_TIME) {
         this.dead = true;
+        this.crashReason = 'stalled';
         return 'stalled';
       }
     } else {
