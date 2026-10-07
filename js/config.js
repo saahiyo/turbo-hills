@@ -307,9 +307,9 @@ const CFG = {
     FOLLOW_X: 0.075,
     FOLLOW_Y: 0.05,
     LOOKAHEAD: 0.35,
-    Y_OFFSET: -75,
-    MIN_ZOOM: 0.80,
-    MAX_ZOOM: 1.0,
+    Y_OFFSET: 55,
+    MIN_ZOOM: 0.68,
+    MAX_ZOOM: 0.84,
     AIR_ZOOM_OUT: 0.12, // extra zoom-out factor at the top of a jump
     AIR_LIFT: 70,      // px the camera rises while the car is climbing
   },

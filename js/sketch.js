@@ -5,7 +5,8 @@
 const { Engine, Bodies, Composite, Constraint, Events, Query, Body } = Matter;
 
 let engine, world, terrain, car;
-let cam = { x: 0, y: 0, zoom: 1 };
+let startWall = null;
+let cam = { x: 0, y: 0, zoom: 0.84 };
 let shake = 0;
 let acc = 0;
 const accumulator = { value: 0 };
@@ -37,6 +38,9 @@ let combo = { mult: 1, timer: 0, chain: 0, best: 1 };
 let wheelieTimer = 0;
 let stoppieTimer = 0;
 let particles = [];
+let ruts = [];
+let rutCursor = 0;
+let weatherTimer = 0;
 let clouds = [];
 let input = { gas: false, brake: false, left: false, right: false };
 let lastFrame = 0;
@@ -169,6 +173,7 @@ window.Cargame = {
   start() { Game.clearGameOverTimer(); startRun(); },
   resume() { Game.setScreen('play'); },
   toMenu() { Game.setScreen('menu'); resetWorld(true); },
+  dismissPreloader() { if (Game && Game.preloader) Game.preloader.dismiss(true); },
 };
 window.Cargame.getNitro = () => ({ meter: nitro.meter, active: nitro.active, best: combo.best, mult: combo.mult });
 window.Cargame.getCombo = () => ({ mult: combo.mult, chain: combo.chain, best: combo.best, timer: combo.timer });
@@ -262,6 +267,15 @@ function setup() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) suspendForFocusLoss();
   });
+  try {
+    const portraitMobile = window.matchMedia('(orientation: portrait) and (max-width: 860px)');
+    const updateRotatePrompt = () => {
+      if (portraitMobile.matches && (Game.state === 'playing' || Game.state === 'crashing')) Game.setScreen('pause');
+    };
+    if (portraitMobile.addEventListener) portraitMobile.addEventListener('change', updateRotatePrompt);
+    else if (portraitMobile.addListener) portraitMobile.addListener(updateRotatePrompt);
+    updateRotatePrompt();
+  } catch (e) {}
 
   runSeed = Math.floor(Math.random() * 100000);
   resetWorld(true);
@@ -269,6 +283,15 @@ function setup() {
 
   Game.init();
   Game.setScreen('menu');
+
+  if (Game && Game.preloader && typeof Game.preloader.onWorldReady === 'function') {
+    Game.preloader.onWorldReady();
+    setTimeout(() => {
+      if (Game && Game.preloader && typeof Game.preloader.onComplete === 'function') {
+        Game.preloader.onComplete();
+      }
+    }, 450);
+  }
 
   lastFrame = millis();
 }
@@ -305,6 +328,7 @@ function resetWorld(full) {
     velocityIterations: 6,
   });
   world = engine.world;
+  startWall = null;
 
   terrain = new Terrain(engine, world, runSeed);
   const spawnX = 140;
@@ -313,6 +337,19 @@ function resetWorld(full) {
     : (CFG.VEHICLES ? CFG.VEHICLES[0] : CFG.CAR);
   const spawnDrop = vSpec.WHEEL_R ? vSpec.WHEEL_R + 55 : 70;
   car = new Car(engine, world, terrain, spawnX, terrain.heightAt(spawnX) - spawnDrop, vSpec);
+
+  // Invisible start gate: lets the player drive/flip forward, but not reverse
+  // behind the spawn line once the run begins.
+  const wallX = spawnX - ((vSpec.WIDTH || 104) / 2) - 18;
+  startWall = Bodies.rectangle(wallX, terrain.heightAt(spawnX) - 80, 20, 360, {
+    isStatic: true,
+    angle: 0,
+    label: 'start-wall',
+    friction: 0,
+    frictionStatic: 0,
+    restitution: 0,
+  });
+  Composite.add(world, startWall);
 
   stats = { distance: 0, coins: 0, score: 0, stuntScore: 0, fuel: maxFuel() };
   fuelWarnState = 0;
@@ -331,6 +368,10 @@ function resetWorld(full) {
   particles = [];
   for (let i = 0; i < 320; i++) particles.push({ type: 'spark', x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 0, max: 1, size: 1 });
   particleCursor = 0;
+  ruts = [];
+  for (let i = 0; i < 96; i++) ruts.push({ x: 0, y: 0, a: 0, life: 0, max: 1, w: 3 });
+  rutCursor = 0;
+  weatherTimer = 0;
   driveDust[0] = 0;
   driveDust[1] = 0;
   exhaustAccumulator = 0;
@@ -352,12 +393,15 @@ function resetWorld(full) {
   smoothedVx = 0;
   cam.x = spawnX;
   cam.y = terrain.heightAt(spawnX) + CFG.CAMERA.Y_OFFSET;
-  cam.zoom = 1;
+  cam.zoom = isSmallTouchViewport() ? 0.72 : (CFG.CAMERA.MAX_ZOOM || 0.84);
 
   Events.on(engine, 'collisionStart', onCollisions);
 }
 
 function startRun() {
+  if (Game && Game.preloader && typeof Game.preloader.dismiss === 'function') {
+    Game.preloader.dismiss(false);
+  }
   Game.clearGameOverTimer();
   runSeed = Math.floor(Math.random() * 100000);
   resetWorld(true);
@@ -504,6 +548,12 @@ function readInput() {
   input.brake = isDown(DOWN_ARROW)  || isDown(83) || isDown(115) || !!k['ArrowDown']  || !!k['KeyS'] || !!k['s'] || !!k['S'] || !!t.brake;
   input.left  = isDown(LEFT_ARROW)  || isDown(65) || isDown(97)  || !!k['ArrowLeft']  || !!k['KeyA'] || !!k['a'] || !!k['A'] || !!t.left;
   input.right = isDown(RIGHT_ARROW) || isDown(68) || isDown(100) || !!k['ArrowRight'] || !!k['KeyD'] || !!k['d'] || !!k['D'] || !!t.right;
+
+  // Hill Climb Racing airborne controls: Gas pitches nose-up (lean back / backflip), Brake pitches nose-down (frontflip)
+  if (typeof car !== 'undefined' && car && typeof car.airborne === 'function' && car.airborne()) {
+    if (input.gas) input.left = true;
+    if (input.brake) input.right = true;
+  }
 }
 
 /* ---------------- fixed-timestep physics ---------------- */
@@ -818,6 +868,14 @@ function gameOver(reason) {
 
 let smoothedVx = 0;
 
+function isSmallTouchViewport() {
+  try {
+    return window.matchMedia('(any-pointer: coarse)').matches && Math.min(window.innerWidth || width, window.innerHeight || height) < 520;
+  } catch (e) {
+    return false;
+  }
+}
+
 function updateCamera(dt, alpha = 1) {
   const f = dt / 16.67;
   const pose = interpolatedBodyPose(car.chassis, alpha);
@@ -842,6 +900,7 @@ function updateCamera(dt, alpha = 1) {
   const minZoom = CFG.CAMERA.MIN_ZOOM + (reducedMotion ? 0.04 : 0);
   let tz = map(spd, topSpeed * 0.35, topSpeed, CFG.CAMERA.MAX_ZOOM, minZoom, true);
   tz *= 1 - rise * (CFG.CAMERA.AIR_ZOOM_OUT || 0);
+  if (isSmallTouchViewport()) tz *= 0.86;
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
 }
 
@@ -1186,6 +1245,9 @@ function draw() {
 
   if (state !== 'playing' && state !== 'crashing') {
     if (state === 'paused' || state === 'over') Game.sound.silenceEngine();
+    updateParticles(dt);
+    updateWeather(dt);
+    updateRuts(dt);
     render(state, state === 'paused' ? clamp(accumulator.value / CFG.PHYSICS.STEP, 0, 1) : 1, dt);
     if (state === 'garage') {
       updateGarageShowcaseCanvas();
@@ -1202,6 +1264,8 @@ function draw() {
   terrain.ensureAround(cam.x);
   updateCamera(dt, alpha);
   updateParticles(dt);
+  updateWeather(dt);
+  updateRuts(dt);
 
   if (state === 'playing' && Game.state === 'playing') {
     stats.distance = Math.max(0, (car.x - car.spawnX) / CFG.WORLD.PX_PER_M);
@@ -1224,6 +1288,8 @@ function draw() {
       fuelEta: fuelEta,
       speed: kmh,
       topSpeed: car.spec.TOP_SPEED * 60 / CFG.WORLD.PX_PER_M * 3.6,
+      throttle: car.throttle || 0,
+      boosting: !!input.boosting,
     });
     Game.sound.updateEngine(kmh, car.driveState);
   } else {
@@ -1249,12 +1315,14 @@ function render(state, alpha = 1, dt = 16.67) {
   translate(-cam.x, -cam.y);
 
   drawTerrain();
+  drawRuts();
   drawCollectibles();
   drawParticles();
   drawCar(alpha);
   drawStuntPopups(dt);
   pop();
 
+  drawForeground();
   drawVignette();
 }
 
@@ -1784,6 +1852,37 @@ function drawTerrain() {
   }
   endShape(CLOSE);
 
+  // AO kiss under the grass cap: darkest right under the lip, fading into soil.
+  const ao = ctx.createLinearGradient(0, terrainPts[0].y, 0, terrainPts[0].y + 34);
+  ao.addColorStop(0, 'rgba(20, 12, 6, 0.18)');
+  ao.addColorStop(1, 'rgba(20, 12, 6, 0)');
+  ctx.fillStyle = ao;
+  ctx.beginPath();
+  for (let i = 0; i < count; i++) {
+    const gx = terrainPts[i].x;
+    const y = terrainPts[i].y + lipAt(gx);
+    if (i === 0) ctx.moveTo(gx, y);
+    else ctx.lineTo(gx, y);
+  }
+  for (let i = count - 1; i >= 0; i--) {
+    const gx = terrainPts[i].x;
+    ctx.lineTo(gx, terrainPts[i].y + lipAt(gx) + 24);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Thin dark underside lip keeps the grass edge from melting into the dirt.
+  noFill();
+  stroke(0, 0, 0, 42);
+  strokeWeight(2.2);
+  beginShape();
+  for (let i = 0; i < count; i++) {
+    const gx = terrainPts[i].x;
+    vertex(gx, terrainPts[i].y + lipAt(gx) - 1);
+  }
+  endShape();
+  noStroke();
+
   // Sunlit top edge: bold light line + thin white inner gloss for readability.
   noFill();
   stroke(palette.surfaceEdge);
@@ -1854,9 +1953,75 @@ function drawTerrain() {
       ellipse(gx, dy, 5 + h1 * 8, 3.5 + h1 * 4);
     }
   }
-  // ---- 6c. streamed sprite crust on top ----
+  // ---- 6c. biome-specific track details ----
+  drawTrackDetails(left, right);
+  // ---- 6d. streamed sprite crust on top ----
   drawGroundSprites(count, bottom);
 }
+
+function drawTrackDetails(left, right) {
+  const step = 34;
+  const start = Math.floor(left / step) * step;
+  for (let x = start; x <= right; x += step) {
+    const h = hash1(x * 1.913 + runSeed * 0.31);
+    if (h < 0.45) continue;
+    const biome = terrain.biomeAt(x).index;
+    const gy = terrain.heightAt(x);
+    const slope = terrain.slopeAt(x, 8);
+    push();
+    translate(x, gy + 2);
+    rotate(slope);
+    noStroke();
+    if (biome === 0) {
+      if (h > 0.86) {
+        stroke(43, 126, 54);
+        strokeWeight(1.8);
+        line(0, 0, 0, -9);
+        noStroke();
+        fill('#ffde59');
+        circle(0, -11, 4.6);
+        fill(h > 0.93 ? '#ff6b81' : '#b388ff');
+        circle(-3.2, -10, 3.2);
+        circle(3.2, -10, 3.2);
+        circle(0, -14, 3.2);
+      } else {
+        stroke(47, 128, 58);
+        strokeWeight(2);
+        for (let b = -1; b <= 1; b++) line(0, 0, b * 4, -7 - h * 5);
+        noStroke();
+      }
+    } else if (biome === 1) {
+      if (h > 0.78) {
+        stroke('#2e7d32');
+        strokeWeight(5);
+        line(0, 0, 0, -15);
+        line(-5, -8, -5, -12);
+        line(5, -6, 5, -10);
+        stroke('#f2b867');
+        strokeWeight(1);
+        line(1.5, -3, 1.5, -13);
+        noStroke();
+      } else {
+        fill('rgba(255,220,170,0.28)');
+        ellipse(0, 1, 8 + h * 8, 3 + h * 3);
+        fill('rgba(60,35,24,0.25)');
+        ellipse(1, 2, 5 + h * 5, 2 + h * 2);
+      }
+    } else {
+      if (h > 0.82) {
+        fill('rgba(245,250,255,0.75)');
+        ellipse(0, 1, 12 + h * 10, 4 + h * 4);
+      } else {
+        fill('rgba(180,196,208,0.35)');
+        ellipse(0, 1, 7 + h * 7, 4 + h * 3);
+        fill('rgba(40,55,68,0.22)');
+        ellipse(1, 3, 4 + h * 4, 2 + h * 2);
+      }
+    }
+    pop();
+  }
+}
+
 /* ---------------- collectibles ---------------- */
 
 function drawCollectibles() {
@@ -1978,7 +2143,13 @@ function spawnDriveEffects(dt) {
         writeParticle('dust', w.position.x - dir * car.spec.WHEEL_R * 0.7, terrain.heightAt(w.position.x) - 3,
           -dir * random(0.6, 2.0) + car.chassis.velocity.x * 0.1, -random(0.3, 1.1), 0.02, random(20, 36), random(4, 8));
       }
+      if (car.isGrounded(w) && (slip > 1.15 || input.brake || load > 0.72) && speed > 2) {
+        writeRut(w.position.x, terrain.heightAt(w.position.x), terrain.slopeAt(w.position.x, 10), slip > 2.2 || input.brake || load > 0.86);
+      }
     }
+  } else if (speed > 2 && (input.brake || load > 0.72) && car.isGrounded(car.wheelRear)) {
+    const w = car.wheelRear;
+    writeRut(w.position.x, terrain.heightAt(w.position.x), terrain.slopeAt(w.position.x, 10), input.brake || load > 0.86);
   }
 
   if (input.gas && stats.fuel > 0) {
@@ -1998,6 +2169,16 @@ function updateParticles(dt) {
   const f = dt / 16.67;
   for (const p of particles) {
     if (p.life <= 0) continue;
+    if (p.type === 'leaf') {
+      p.vx += Math.sin(effectTime * 3 + p.y * 0.02) * 0.035 * f;
+      p.vy = Math.min(p.vy + 0.015 * f, 0.85);
+    } else if (p.type === 'snow') {
+      p.vx += Math.sin(effectTime * 1.8 + p.x * 0.006) * 0.018 * f;
+      p.vy = Math.min(p.vy + 0.01 * f, 0.55);
+    } else if (p.type === 'ash') {
+      p.vx += Math.sin(effectTime * 2.2 + p.y * 0.015) * 0.012 * f;
+      p.vy = Math.max(p.vy - 0.002 * f, 0.12);
+    }
     p.x += p.vx * f;
     p.y += p.vy * f;
     p.vy += p.g * f;
@@ -2046,9 +2227,48 @@ function drawParticles() {
       fill(255, 255, 255, 200 * k);
       circle(p.x, p.y, (p.size * k + 2.5) * 0.45);
       drawingContext.restore();
+    } else if (p.type === 'leaf') {
+      fill(p.size > 4 ? color(221, 156, 56, 210 * k) : color(126, 169, 65, 210 * k));
+      ellipse(p.x, p.y, p.size, p.size * 0.55);
+    } else if (p.type === 'snow') {
+      fill(245, 250, 255, 220 * k);
+      circle(p.x, p.y, p.size);
+    } else if (p.type === 'ash') {
+      fill(150, 132, 116, 150 * k);
+      circle(p.x, p.y, p.size);
     } else {
       fill(255, 232, 130, 230 * k);
       circle(p.x, p.y, p.size * k + 1);
+    }
+  }
+}
+
+function drawForeground() {
+  if (typeof terrain === 'undefined' || !terrain) return;
+  const span = width + 180;
+  noStroke();
+  for (let i = 0; i < 12; i++) {
+    const s = hash1(i * 31.7 + 4.2);
+    const speedFactor = 1.32 + (i % 3) * 0.18;
+    let x = (s * span + i * 83 - cam.x * speedFactor) % span;
+    if (x < 0) x += span;
+    x -= 90;
+    const layer = i % 3;
+    const y = height - (layer === 0 ? 2 : (layer === 1 ? 14 : 28));
+    const scale = (layer === 0 ? 1.7 : (layer === 1 ? 1.15 : 0.75)) * (0.7 + hash1(i * 7.3) * 0.8);
+    if (i % 4 === 2) {
+      fill(18, 28, 22, layer === 0 ? 90 : 55);
+      ellipse(x, y, 34 * scale, 13 * scale);
+      fill(0, 0, 0, 28);
+      ellipse(x + 4, y + 3, 22 * scale, 7 * scale);
+    } else {
+      stroke(16, 30, 21, layer === 0 ? 88 : 54);
+      strokeWeight(2.6 * scale);
+      for (let b = -2; b <= 2; b++) {
+        const h = (10 + hash1(i * 11.1 + b * 3.7) * 18) * scale;
+        line(x, y, x + b * 5 * scale + Math.sin(effectTime * 2 + i) * 2, y - h);
+      }
+      noStroke();
     }
   }
 }
@@ -2063,6 +2283,62 @@ function refreshVignette() {
   g.addColorStop(0, 'rgba(0,0,0,0)');
   g.addColorStop(1, 'rgba(4,8,18,0.38)');
   vignetteGradient = g;
+}
+
+function updateWeather(dt) {
+  if (!terrain || !cam) return;
+  const biome = terrain.biomeAt(cam.x).index;
+  weatherTimer += dt / 1000;
+  const rate = reducedMotion ? 0.5 : (biome === 2 ? 22 : (biome === 1 ? 8 : 4));
+  while (weatherTimer >= 1 / rate) {
+    weatherTimer -= 1 / rate;
+    const zoom = Math.max(0.35, cam.zoom || 1);
+    const x = cam.x + (Math.random() - 0.5) * (width / zoom + 240);
+    const y = cam.y - (height / zoom) / 2 - Math.random() * 120;
+    if (biome === 2) {
+      writeParticle('snow', x, y, (Math.random() - 0.5) * 0.25, 0.25 + Math.random() * 0.35, 0, 260 + Math.random() * 120, 2.2 + Math.random() * 2.4);
+    } else if (biome === 1) {
+      writeParticle('ash', x, y, (Math.random() - 0.5) * 0.35, 0.35 + Math.random() * 0.45, 0, 220 + Math.random() * 120, 1.6 + Math.random() * 2.2);
+    } else {
+      writeParticle('leaf', x, y, (Math.random() - 0.5) * 0.8, 0.35 + Math.random() * 0.5, 0.004, 240 + Math.random() * 140, Math.random() < 0.6 ? 3.5 : 6.0);
+    }
+  }
+}
+
+function writeRut(x, y, angle, strong) {
+  const r = ruts[rutCursor];
+  rutCursor = (rutCursor + 1) % ruts.length;
+  r.x = x;
+  r.y = y;
+  r.a = angle;
+  r.life = strong ? 150 : 90;
+  r.max = r.life;
+  r.w = strong ? 5.5 : 3.2;
+}
+
+function updateRuts(dt) {
+  const f = dt / 16.67;
+  for (const r of ruts) {
+    if (r.life <= 0) continue;
+    r.life -= f;
+  }
+}
+
+function drawRuts() {
+  if (!ruts.length) return;
+  const ctx = drawingContext;
+  ctx.save();
+  for (const r of ruts) {
+    if (r.life <= 0) continue;
+    const k = Math.max(0, r.life / r.max);
+    ctx.save();
+    ctx.translate(r.x, r.y + 3);
+    ctx.rotate(r.a);
+    ctx.fillStyle = `rgba(48, 34, 22, ${0.22 * k})`;
+    ctx.fillRect(-7, -r.w * 0.35, 14, r.w * 0.7);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawVignette() {

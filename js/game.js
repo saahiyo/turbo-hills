@@ -268,8 +268,8 @@ class SoundFX {
 
   coin() {
     if (!this.ctx || this.muted) return;
-    if (!this.playBuffer('coin', 0.45, 0.96 + Math.random() * 0.08)) {
-      this.blip(980, 0.12, 'square', 0.1);
+    if (!this.playBuffer('coin', 0.26, 0.96 + Math.random() * 0.08)) {
+      this.blip(980, 0.12, 'square', 0.06);
     }
   }
 
@@ -318,7 +318,180 @@ class SoundFX {
   }
 }
 
+const Preloader = {
+  active: true,
+  currentProgress: 0,
+  targetProgress: 15,
+  ready: false,
+  dismissed: false,
+  initialized: false,
+  autoStartTimer: null,
+  rafId: null,
+
+  init() {
+    if (this.initialized) return;
+    this.initialized = true;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const screen = document.getElementById('screen-loader');
+    if (!screen) {
+      this.active = false;
+      return;
+    }
+
+    if (typeof screen.addEventListener === 'function') {
+      screen.addEventListener('click', () => {
+        if (this.ready) this.dismiss(true);
+      });
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', (e) => {
+        if (!this.active || this.dismissed) return;
+        if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
+          if (this.ready) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            this.dismiss(true);
+          }
+        }
+      });
+    }
+
+    this.trackAssets();
+    this.loop();
+  },
+
+  setProgress(target) {
+    this.targetProgress = Math.max(this.targetProgress, Math.min(100, target));
+  },
+
+  trackAssets() {
+    const imgIds = [
+      'car-sprites-source',
+      'monster-sprites-source',
+      'pickups-source',
+      'terrain-source',
+      'terrain-sprite-source'
+    ];
+    let loadedCount = 0;
+    const totalImages = imgIds.length;
+
+    const onImgProgress = () => {
+      loadedCount++;
+      this.setProgress(20 + Math.round((loadedCount / totalImages) * 60));
+    };
+
+    imgIds.forEach((id) => {
+      const img = document.getElementById(id);
+      if (!img) return;
+      if (img.complete && img.naturalWidth > 0) {
+        onImgProgress();
+      } else if (typeof img.addEventListener === 'function') {
+        img.addEventListener('load', onImgProgress, { once: true });
+        img.addEventListener('error', onImgProgress, { once: true });
+      }
+    });
+
+    if (typeof window !== 'undefined' && window.TURBO_AUDIO_DATA) {
+      setTimeout(() => {
+        this.setProgress(75);
+      }, 100);
+    }
+  },
+
+  onWorldReady() {
+    this.setProgress(90);
+  },
+
+  onComplete() {
+    this.setProgress(100);
+  },
+
+  dismiss(playClick) {
+    if (this.dismissed) return;
+    this.dismissed = true;
+    this.active = false;
+
+    if (this.autoStartTimer) {
+      clearTimeout(this.autoStartTimer);
+      this.autoStartTimer = null;
+    }
+    if (this.rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+
+    if (playClick && typeof Game !== 'undefined' && Game.sound) {
+      if (typeof Game.tap === 'function') {
+        Game.tap(() => {
+          if (typeof Game.sound.click === 'function') Game.sound.click();
+        });
+      } else if (typeof Game.sound.click === 'function') {
+        Game.sound.click();
+      }
+    }
+
+    const screen = document.getElementById('screen-loader');
+    if (screen) {
+      if (screen.classList && typeof screen.classList.add === 'function') {
+        screen.classList.add('fade-out');
+      }
+      setTimeout(() => {
+        if (screen.classList && typeof screen.classList.add === 'function') {
+          screen.classList.add('hidden');
+        }
+      }, 300);
+    }
+  },
+
+  loop() {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return;
+
+    const step = () => {
+      if (this.dismissed) return;
+
+      if (this.currentProgress < this.targetProgress) {
+        const delta = Math.max(1.2, (this.targetProgress - this.currentProgress) * 0.18);
+        this.currentProgress = Math.min(this.targetProgress, this.currentProgress + delta);
+      }
+
+      const pct = Math.floor(this.currentProgress);
+
+      const fill = document.getElementById('preloader-fill');
+      if (fill && fill.style) {
+        fill.style.width = pct + '%';
+      }
+
+      const percentEl = document.getElementById('preloader-percent');
+      if (percentEl) {
+        percentEl.textContent = pct + '%';
+      }
+
+      const statusEl = document.getElementById('preloader-status');
+      if (statusEl) {
+        statusEl.textContent = pct >= 100 ? 'Ready!' : 'Loading...';
+      }
+
+      const screen = document.getElementById('screen-loader');
+      if (screen && typeof screen.setAttribute === 'function') {
+        screen.setAttribute('aria-valuenow', String(pct));
+      }
+
+      if (pct >= 100 && !this.ready) {
+        this.ready = true;
+        this.autoStartTimer = setTimeout(() => {
+          this.dismiss(false);
+        }, 300);
+      }
+
+      this.rafId = requestAnimationFrame(step);
+    };
+
+    this.rafId = requestAnimationFrame(step);
+  }
+};
+
 const Game = {
+  preloader: Preloader,
   sound: new SoundFX(),
   best: 0,
   wallet: 0,
@@ -382,6 +555,10 @@ const Game = {
     this.setText('hud-best', this.best);
     this.setText('menu-best', this.best);
     this.updateWallet();
+
+    if (this.preloader && typeof this.preloader.init === 'function') {
+      this.preloader.init();
+    }
 
     const $ = (id) => document.getElementById(id);
     $('btn-start').addEventListener('click', () => this.tap(() => window.Cargame.start()));
@@ -598,6 +775,33 @@ const Game = {
       }
     }
 
+    // Live Showcase Telemetry Gauges
+    const statsMap = {
+      climber: { spd: 70, pwr: 75, agl: 75 },
+      monster: { spd: 65, pwr: 95, agl: 85 },
+      buggy: { spd: 95, pwr: 65, agl: 80 },
+      moto: { spd: 85, pwr: 80, agl: 95 },
+    };
+    const baseStats = statsMap[inspected.id] || { spd: 70, pwr: 70, agl: 70 };
+    const engBoost = ((this.upgrades && this.upgrades.engine) || 0) * 4;
+    const suspBoost = ((this.upgrades && this.upgrades.suspension) || 0) * 4;
+    const finalSpd = Math.min(100, baseStats.spd + engBoost);
+    const finalPwr = Math.min(100, baseStats.pwr + engBoost);
+    const finalAgl = Math.min(100, baseStats.agl + suspBoost);
+
+    const spdFill = document.getElementById('showcase-spd-fill');
+    const spdVal = document.getElementById('showcase-spd-val');
+    const pwrFill = document.getElementById('showcase-pwr-fill');
+    const pwrVal = document.getElementById('showcase-pwr-val');
+    const aglFill = document.getElementById('showcase-agl-fill');
+    const aglVal = document.getElementById('showcase-agl-val');
+    if (spdFill && spdFill.style) spdFill.style.width = finalSpd + '%';
+    if (spdVal) spdVal.textContent = finalSpd;
+    if (pwrFill && pwrFill.style) pwrFill.style.width = finalPwr + '%';
+    if (pwrVal) pwrVal.textContent = finalPwr;
+    if (aglFill && aglFill.style) aglFill.style.width = finalAgl + '%';
+    if (aglVal) aglVal.textContent = finalAgl;
+
     // Render vehicle cards
     const vehicles = CFG.VEHICLES || [CFG.CAR];
     for (const v of vehicles) {
@@ -683,8 +887,9 @@ const Game = {
       const touchPoints = (typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0;
       const hasTouch = ('ontouchstart' in window) || touchPoints > 0;
       const coarse = window.matchMedia('(any-pointer: coarse)').matches;
-      const narrow = window.matchMedia('(max-width: 820px)').matches;
-      return hasTouch && coarse && narrow;
+      const isMobileLandscape = window.matchMedia('(max-height: 540px)').matches;
+      const narrow = window.matchMedia('(max-width: 960px)').matches;
+      return hasTouch && (coarse || narrow || isMobileLandscape);
     } catch (e) { return false; }
   },
 
@@ -712,15 +917,6 @@ const Game = {
     bind('btn-tilt-back', 'left');
     bind('btn-tilt-fwd', 'right');
     bind('btn-boost', 'boost');
-    const pause = document.getElementById('btn-pause-touch');
-    if (pause) {
-      pause.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (Game.state === 'playing') this.setScreen('pause');
-        else if (Game.state === 'paused') this.setScreen('play');
-      });
-    }
     const queries = [
       '(hover: none) and (pointer: coarse)',
       '(any-hover: none) and (any-pointer: coarse)',
@@ -732,21 +928,17 @@ const Game = {
       else if (mq.addListener) mq.addListener(onChange);
     }
     window.addEventListener('touchstart', onChange, { passive: true });
-    window.addEventListener('pointerup', () => {
-      if (window.Cargame && window.Cargame.touch) {
-        window.Cargame.touch.gas = false;
-        window.Cargame.touch.brake = false;
-        window.Cargame.touch.left = false;
-        window.Cargame.touch.right = false;
-        window.Cargame.touch.boost = false;
-      }
-    }, { passive: true });
     this.syncTouchControls();
   },
 
   setScreen(name) {
     if ((name === 'pause' || name === 'menu' || name === 'garage' || name === 'over') && window.Cargame && typeof window.Cargame.clearInput === 'function') {
       window.Cargame.clearInput();
+    }
+    if (name === 'play' || name === 'garage' || name === 'pause') {
+      if (this.preloader && typeof this.preloader.dismiss === 'function') {
+        this.preloader.dismiss(false);
+      }
     }
     for (const id of ['screen-menu', 'screen-garage', 'screen-pause', 'screen-over']) {
       document.getElementById(id).classList.add('hidden');
@@ -851,7 +1043,7 @@ const Game = {
       const nz = window.Cargame.getNitro();
       nitroFill.style.width = nz.meter + '%';
       const nv = document.getElementById('nitro-value');
-      if (nv) nv.textContent = nz.active ? 'BOOST!' : (nz.meter >= 99.5 ? 'READY' : Math.round(nz.meter) + '%');
+      if (nv) nv.textContent = Math.round(nz.meter);
       const nw = document.querySelector('.nitro-wrap');
       if (nw) { nw.classList.toggle('depleted', nz.meter < 8); nw.classList.toggle('full', nz.meter >= 99.5); }
       const nb = document.querySelector('.nitro-bar');
@@ -869,6 +1061,21 @@ const Game = {
     if (speedFill) speedFill.style.width = speedPct + '%';
     const speedBar = document.querySelector('.speed-track');
     if (speedBar) speedBar.setAttribute('aria-valuenow', String(Math.round(speedPct)));
+
+    // Cockpit analog gauge needles (Hill Climb Racing cluster)
+    const speedRatio = clamp((d.speed || 0) / Math.max(1, d.topSpeed || 80), 0, 1.2);
+    const speedNeedle = document.getElementById('speed-needle');
+    if (speedNeedle && speedNeedle.style) {
+      const speedDeg = -125 + clamp(speedRatio, 0, 1) * 250;
+      speedNeedle.style.transform = `rotate(${speedDeg.toFixed(1)}deg)`;
+    }
+    const rawRpm = clamp(0.12 + (d.throttle || 0) * 0.52 + speedRatio * 0.30 + (d.boosting ? 0.25 : 0), 0.08, 1.0);
+    const rpmNeedle = document.getElementById('rpm-needle');
+    if (rpmNeedle && rpmNeedle.style) {
+      const rpmDeg = -125 + rawRpm * 250;
+      rpmNeedle.style.transform = `rotate(${rpmDeg.toFixed(1)}deg)`;
+    }
+
     this.setText('pause-distance', dist);
     this.setText('pause-score', d.score);
     this.setText('pause-fuel', Math.round(pct) + '%');
@@ -929,4 +1136,14 @@ const Game = {
   },
 };
 
-if (typeof window !== 'undefined') window.Game = Game;
+if (typeof window !== 'undefined') {
+  window.Game = Game;
+  window.Preloader = Preloader;
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { Preloader.init(); });
+  } else {
+    Preloader.init();
+  }
+}
