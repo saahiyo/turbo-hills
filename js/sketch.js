@@ -6,7 +6,7 @@ const { Engine, Bodies, Composite, Constraint, Events, Query, Body } = Matter;
 
 let engine, world, terrain, car;
 let startWall = null;
-let cam = { x: 0, y: 0, zoom: 0.84 };
+let cam = { x: 0, y: 0, zoom: 0.84, angle: 0, impactY: 0, impactVy: 0 };
 let shake = 0;
 let acc = 0;
 const accumulator = { value: 0 };
@@ -394,6 +394,9 @@ function resetWorld(full) {
   cam.x = spawnX;
   cam.y = terrain.heightAt(spawnX) + CFG.CAMERA.Y_OFFSET;
   cam.zoom = isSmallTouchViewport() ? 0.72 : (CFG.CAMERA.MAX_ZOOM || 0.84);
+  cam.angle = 0;
+  cam.impactY = 0;
+  cam.impactVy = 0;
 
   Events.on(engine, 'collisionStart', onCollisions);
 }
@@ -525,10 +528,13 @@ function onCollisions(evt) {
     car.applySuspensionImpact(impactWheel, severity);
     const damper = Math.max(Math.abs(car.suspensionState.rear.damperVelocity), Math.abs(car.suspensionState.front.damperVelocity));
     Game.sound.thump(severity, damper);
+    if (!reducedMotion && severity > 0.15) {
+      cam.impactVy = (cam.impactVy || 0) + severity * 12;
+    }
     if (severity > 0.52) {
       const count = reducedMotion ? 2 : Math.round(2 + severity * 7);
       for (let i = 0; i < count; i++) spawnLandingParticle(impactWheel.position.x, terrain.heightAt(impactWheel.position.x) - 2, severity, i);
-      if (!reducedMotion) shake = Math.max(shake, 2 + severity * 10);
+      if (!reducedMotion) shake = Math.max(shake, 1.5 + severity * 8);
       Game.sound.impact(severity);
     }
   }
@@ -881,25 +887,62 @@ function updateCamera(dt, alpha = 1) {
   const pose = interpolatedBodyPose(car.chassis, alpha);
   const rawForwardSpeed = car.forwardSpeed();
   smoothedVx = lerp(smoothedVx, rawForwardSpeed, clamp(1 - Math.pow(0.85, f), 0, 1));
-  // Rising fast means the interesting part of the jump is above the car, so the
-  // camera lifts and pulls back to keep the landing zone in frame.
-  const rise = car.airborne()
-    ? clamp(-car.chassis.velocity.y / 7, 0, 1)
-    : 0;
+
+  // Trajectory lift & landing anticipation:
+  // Rising lifts camera to frame jump arc; descending leads downward so player sees upcoming slopes/landing early.
+  const isAir = car.airborne();
+  const vy = car.chassis.velocity ? car.chassis.velocity.y : 0;
+  const rise = isAir ? clamp(-vy / 7, 0, 1) : 0;
+  const descent = isAir ? clamp(vy / 8, 0, 1) : 0;
+
   const lookTime = 0.24;
   const look = clamp(smoothedVx * lookTime * 60 * CFG.CAMERA.LOOKAHEAD, -60, 120);
   const targetX = pose.x + look;
-  const targetY = pose.y + CFG.CAMERA.Y_OFFSET - rise * (CFG.CAMERA.AIR_LIFT || 0);
+  const airLead = -rise * (CFG.CAMERA.AIR_LIFT || 70) + descent * (CFG.CAMERA.DESCENT_LEAD || 60);
+  const targetY = pose.y + CFG.CAMERA.Y_OFFSET + airLead;
+
+  // Dual-zone terrain smoothing: softens micro-bumps while keeping snappy tracking on large drops
+  const dy = Math.abs(targetY - cam.y);
+  const followSoftener = (!isAir && dy < 3.0) ? 0.65 : 1.0;
   const followRateX = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_X, f);
-  const followRateY = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_Y, f);
+  const followRateY = (1 - Math.pow(1 - CFG.CAMERA.FOLLOW_Y, f)) * followSoftener;
   cam.x = lerp(cam.x, targetX, clamp(followRateX, 0, 1));
   cam.y = lerp(cam.y, targetY, clamp(followRateY, 0, 1));
 
+  // Damped harmonic spring oscillator for directional suspension landing shock
+  if (!reducedMotion && (cam.impactY || cam.impactVy)) {
+    const k = 0.24;
+    const c = 0.72;
+    const springAcc = -k * (cam.impactY || 0) - c * (cam.impactVy || 0);
+    cam.impactVy = ((cam.impactVy || 0) + springAcc * f) * Math.pow(0.92, f);
+    cam.impactY = ((cam.impactY || 0) + (cam.impactVy || 0) * f);
+    if (Math.abs(cam.impactY) < 0.08 && Math.abs(cam.impactVy) < 0.08) {
+      cam.impactY = 0;
+      cam.impactVy = 0;
+    }
+  } else {
+    cam.impactY = 0;
+    cam.impactVy = 0;
+  }
+
+  // Subtle dynamic Dutch tilt (leans gently into steep climbs and airborne pitch)
+  if (!reducedMotion) {
+    const maxTilt = CFG.CAMERA.MAX_TILT || 0.035;
+    const targetTilt = clamp(car.chassis.angle * 0.10, -maxTilt, maxTilt);
+    cam.angle = lerp(cam.angle || 0, targetTilt, clamp(0.08 * f, 0, 1));
+  } else {
+    cam.angle = 0;
+  }
+
+  // Dynamic Speed FOV & Nitro Boost Surge Zoom
   const spd = Math.abs(smoothedVx);
   const topSpeed = (car.spec && car.spec.TOP_SPEED) || CFG.CAR.TOP_SPEED;
   const minZoom = CFG.CAMERA.MIN_ZOOM + (reducedMotion ? 0.04 : 0);
   let tz = map(spd, topSpeed * 0.35, topSpeed, CFG.CAMERA.MAX_ZOOM, minZoom, true);
-  tz *= 1 - rise * (CFG.CAMERA.AIR_ZOOM_OUT || 0);
+  tz *= 1 - Math.max(rise, descent * 0.4) * (CFG.CAMERA.AIR_ZOOM_OUT || 0);
+  if (typeof nitro !== 'undefined' && nitro && nitro.active) {
+    tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.07);
+  }
   if (isSmallTouchViewport()) tz *= 0.86;
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
 }
@@ -1312,7 +1355,8 @@ function render(state, alpha = 1, dt = 16.67) {
   const sy = shake ? random(-shake, shake) : 0;
   translate(width / 2 + sx, height / 2 + sy);
   scale(cam.zoom);
-  translate(-cam.x, -cam.y);
+  if (cam.angle && !reducedMotion) rotate(cam.angle);
+  translate(-cam.x, -(cam.y + (cam.impactY || 0)));
 
   drawTerrain();
   drawRuts();
