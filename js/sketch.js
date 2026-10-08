@@ -144,33 +144,51 @@ const TERRAIN_SPRITE_ART = {
   },
 };
 
-const JEEP_ART = {
-  body: { x: 42, y: 210, w: 1295, h: 510 },
-  wheel: { x: 1401, y: 489, w: 337, h: 340 },
-  rearAxleX: 295,
-  frontAxleX: 1045,
-  axleCenterY: 672,
-  bakedWheelRadius: 169,
+const VEHICLE_SPRITE_ART = {
+  climber: {
+    body: { x: 42, y: 210, w: 1295, h: 512 },
+    wheel: { x: 1399, y: 488, w: 340, h: 340 }, // Exact square crop centered on wheel hub
+    rearX: 300,
+    frontX: 1075,
+    axleY: 660,
+  },
+  buggy: {
+    body: { x: 48, y: 195, w: 1302, h: 492 },
+    wheel: { x: 1408, y: 451, w: 346, h: 346 }, // Exact square crop centered on wheel hub
+    rearX: 240,
+    frontX: 1150,
+    axleY: 630,
+  },
+  moto: {
+    body: { x: 109, y: 113, w: 1084, h: 632 },
+    wheel: { x: 1387, y: 482, w: 354, h: 354 }, // Exact square crop centered on wheel hub
+    rearX: 230,
+    frontX: 1030,
+    axleY: 720,
+  },
 };
 
-const BUGGY_ART = {
-  body: { x: 48, y: 195, w: 1302, h: 492 },
-  wheel: { x: 1350, y: 452, w: 399, h: 345 },
-  rearAxleX: 235,
-  frontAxleX: 1095,
-  axleCenterY: 655,
-  bakedWheelRadius: 172.5,
-};
+function getVehicleArt(spec) {
+  if (!spec) return null;
+  if (spec.id === 'monster') {
+    if (!monsterSprites || !monsterSprites.naturalWidth) return null;
+    const skinId = (typeof Game !== 'undefined' && Game.selectedMonsterSkin) || 'orange';
+    const art = MONSTER_ART[skinId] || MONSTER_ART.orange;
+    return { ...art, img: monsterSprites };
+  }
+  const art = VEHICLE_SPRITE_ART[spec.id];
+  if (!art) return null;
+  let img = null;
+  if (spec.id === 'climber') img = carSprites;
+  else if (spec.id === 'buggy') img = buggySprites;
+  else if (spec.id === 'moto') img = motoSprites;
+  if (!img || !img.naturalWidth) return null;
+  return { ...art, img };
+}
 
-const MOTO_ART = {
-  body: { x: 109, y: 114, w: 1084, h: 631 },
-  wheel: { x: 1390, y: 483, w: 350, h: 354 },
-  rearAxleX: 180,
-  frontAxleX: 1035,
-  axleCenterY: 745,
-  bakedWheelRadius: 176,
-};
-
+const JEEP_ART = VEHICLE_SPRITE_ART.climber;
+const BUGGY_ART = VEHICLE_SPRITE_ART.buggy;
+const MOTO_ART = VEHICLE_SPRITE_ART.moto;
 const CAR_ART = JEEP_ART;
 
 function maxFuel() { return CFG.FUEL.MAX + Game.upgrades.tank * CFG.FUEL.TANK_PER_LEVEL; }
@@ -433,7 +451,7 @@ function resetWorld(full) {
   smoothedVy = 0;
   cam.x = spawnX;
   const specId = (vSpec && vSpec.id) || 'climber';
-  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.55 : (specId === 'buggy' ? 1.25 : 1.20));
+  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.15 : (specId === 'buggy' ? 1.10 : 1.08));
   cam.zoom = (CFG.CAMERA.MAX_ZOOM || 0.88) * framingRatio;
   cam.angle = 0;
 
@@ -974,7 +992,7 @@ function updateCamera(dt, alpha = 1) {
 
   // Frame all vehicles consistently with the Monster Truck scale & closeness
   const specId = (car.spec && car.spec.id) || 'climber';
-  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.55 : (specId === 'buggy' ? 1.25 : 1.20));
+  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.15 : (specId === 'buggy' ? 1.10 : 1.08));
   tz *= framingRatio;
 
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
@@ -1010,109 +1028,52 @@ function updateGarageShowcaseCanvas() {
   ctx.fill();
   ctx.restore();
 
-  // Draw vehicle based on type
-  if (spec.id === 'monster' && monsterSprites && monsterSprites.naturalWidth > 0) {
-    _drawGarageMonster(ctx, spec, cx, cy);
-  } else if (spec.id === 'climber' && carSprites && carSprites.naturalWidth > 0) {
-    _drawGarageClimber(ctx, spec, cx, cy);
-  } else if (spec.id === 'buggy' && buggySprites && buggySprites.naturalWidth > 0) {
-    _drawGarageBuggy(ctx, spec, cx, cy);
-  } else if (spec.id === 'moto' && motoSprites && motoSprites.naturalWidth > 0) {
-    _drawGarageMoto(ctx, spec, cx, cy);
+  // Draw vehicle using unified mechanism
+  const art = getVehicleArt(spec);
+  if (art) {
+    _drawGarageVehicle(ctx, spec, cx, cy, art);
   } else {
     _drawGarageVector(ctx, spec, cx, cy);
   }
 }
 
-function _drawGarageMonster(ctx, spec, cx, cy) {
-  const skinId = (typeof Game !== 'undefined' && Game.selectedMonsterSkin) || 'orange';
-  const art = MONSTER_ART[skinId] || MONSTER_ART.orange;
-
-  // Scale from the same collision width used in-game so previews are comparable.
+function _drawGarageVehicle(ctx, spec, cx, cy, art) {
   const targetW = (spec.WIDTH || 104) * 1.8;
-  const spriteNatW = art.body.w;
-  const drawScale = targetW / spriteNatW;
+  const drawScale = targetW / art.body.w;
   const inGameScale = (spec.WHEEL_X * 2) / (art.frontX - art.rearX);
   const garageZoom = drawScale / inGameScale;
 
   const bodyW = art.body.w * drawScale;
   const bodyH = art.body.h * drawScale;
-  // Match in-game wheel diameter, not the crop's raw imported pixels.
-  const wheelD = (spec.WHEEL_R || 36) * 2 * (spec.WHEEL_DRAW_SCALE || 1) * garageZoom;
+  const wheelD = (spec.WHEEL_R || 20) * 2 * (spec.WHEEL_DRAW_SCALE || 1) * garageZoom;
 
-  // Position body
   const bodyX = cx - bodyW / 2;
   const bodyY = cy - bodyH / 2 - wheelD * 0.25;
 
-  // Draw body
-  ctx.drawImage(monsterSprites,
-    art.body.x, art.body.y, art.body.w, art.body.h,
-    bodyX, bodyY, bodyW, bodyH);
-
-  // Draw wheels at exact axle hubs
   const rearWheelX = bodyX + (art.rearX - art.body.x) * drawScale;
   const frontWheelX = bodyX + (art.frontX - art.body.x) * drawScale;
   const wheelY = bodyY + (art.axleY - art.body.y) * drawScale;
-
-  ctx.drawImage(monsterSprites,
-    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
-    rearWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
-  ctx.drawImage(monsterSprites,
-    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
-    frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
-}
-
-function _drawGarageSpriteVehicle(ctx, spec, cx, cy, img, art) {
-  const targetW = Math.max(185, (spec.WIDTH || 104) * 1.8);
-  const drawScale = targetW / art.body.w;
-  const inGameScale = (spec.WHEEL_X * 2) / (art.frontAxleX - art.rearAxleX);
-  const garageZoom = drawScale / inGameScale;
-
-  const bodyW = art.body.w * drawScale;
-  const bodyH = art.body.h * drawScale;
-  const wheelScale = spec.WHEEL_DRAW_SCALE || 1;
-  const wheelD = (spec.WHEEL_R || 14) * 2 * wheelScale * garageZoom;
-
-  const bodyX = cx - bodyW / 2;
-  const bodyY = cy - bodyH / 2 - wheelD * 0.15;
-
-  // Axle positions
-  const rearWheelX = bodyX + (art.rearAxleX - art.body.x) * drawScale;
-  const frontWheelX = bodyX + (art.frontAxleX - art.body.x) * drawScale;
-  const wheelY = bodyY + (art.axleCenterY - art.body.y) * drawScale;
 
   const oldSmoothing = ctx.imageSmoothingEnabled;
   const oldQuality = ctx.imageSmoothingQuality;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // 1. Draw wheel sprites at axles (behind vehicle body)
-  ctx.drawImage(img,
-    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
-    rearWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
-  ctx.drawImage(img,
-    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
-    frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
-
-  // 2. Draw complete original vehicle body (100% intact, zero cuts)
-  ctx.drawImage(img,
+  // 1. Draw vehicle body
+  ctx.drawImage(art.img,
     art.body.x, art.body.y, art.body.w, art.body.h,
     bodyX, bodyY, bodyW, bodyH);
 
+  // 2. Draw circular wheels at exact axle hubs on top
+  ctx.drawImage(art.img,
+    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
+    rearWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
+  ctx.drawImage(art.img,
+    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
+    frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
+
   ctx.imageSmoothingEnabled = oldSmoothing;
   ctx.imageSmoothingQuality = oldQuality;
-}
-
-function _drawGarageClimber(ctx, spec, cx, cy) {
-  _drawGarageSpriteVehicle(ctx, spec, cx, cy, carSprites, JEEP_ART);
-}
-
-function _drawGarageBuggy(ctx, spec, cx, cy) {
-  _drawGarageSpriteVehicle(ctx, spec, cx, cy, buggySprites, BUGGY_ART);
-}
-
-function _drawGarageMoto(ctx, spec, cx, cy) {
-  _drawGarageSpriteVehicle(ctx, spec, cx, cy, motoSprites, MOTO_ART);
 }
 
 function _drawGarageVector(ctx, spec, cx, cy) {
@@ -2643,10 +2604,9 @@ function drawCar(alpha = 1) {
   const spec = (car && car.spec) || CFG.CAR;
   const chassisPose = interpolatedBodyPose(car.chassis, alpha);
 
-  // 1. Monster Truck with 9 Skins from assets/image.png
-  if (spec.id === 'monster' && monsterSprites && monsterSprites.naturalWidth > 0) {
-    const skinId = (typeof Game !== 'undefined' && Game.selectedMonsterSkin) || 'orange';
-    const art = MONSTER_ART[skinId] || MONSTER_ART.orange;
+  // Unified Sprite Rendering (Monster, Jeep, Buggy, Moto)
+  const art = getVehicleArt(spec);
+  if (art) {
     const spriteScale = (spec.WHEEL_X * 2) / (art.frontX - art.rearX);
     const bodyCenterX = (art.rearX + art.frontX) / 2;
     const bodyCenterY = art.body.y + art.body.h / 2;
@@ -2666,35 +2626,17 @@ function drawCar(alpha = 1) {
     const bodyLeft = bodyOffsetX - bodyW / 2;
     const bodyTop = bodyOffsetY - bodyH / 2;
 
-    drawingContext.drawImage(monsterSprites,
+    drawingContext.drawImage(art.img,
       art.body.x, art.body.y, art.body.w, art.body.h,
       bodyLeft, bodyTop, bodyW, bodyH);
     pop();
 
     drawSuspension(alpha);
-    drawMonsterWheel(car.wheelRear, alpha, art.wheel, spec);
-    drawMonsterWheel(car.wheelFront, alpha, art.wheel, spec);
+    drawGlobalWheel(car.wheelRear, alpha, art.wheel, spec, art.img);
+    drawGlobalWheel(car.wheelFront, alpha, art.wheel, spec, art.img);
 
     drawingContext.imageSmoothingEnabled = smoothing;
     drawingContext.imageSmoothingQuality = quality;
-    return;
-  }
-
-  // 2. Trail Jeep Sprite (Starting Vehicle, id: 'climber')
-  if (spec.id === 'climber' && spec.sprite && carSprites && carSprites.naturalWidth > 0) {
-    drawSpriteCar(alpha, carSprites, JEEP_ART, spec);
-    return;
-  }
-
-  // 3. Dune Buggy Sprite
-  if (spec.id === 'buggy' && spec.sprite && buggySprites && buggySprites.naturalWidth > 0) {
-    drawSpriteCar(alpha, buggySprites, BUGGY_ART, spec);
-    return;
-  }
-
-  // 4. Motocross Pro Sprite
-  if (spec.id === 'moto' && spec.sprite && motoSprites && motoSprites.naturalWidth > 0) {
-    drawSpriteCar(alpha, motoSprites, MOTO_ART, spec);
     return;
   }
 
@@ -2904,47 +2846,7 @@ function drawCar(alpha = 1) {
   drawWheel(car.wheelFront, alpha, spec);
 }
 
-function drawSpriteCar(alpha, img, art, spec) {
-  const chassisPose = interpolatedBodyPose(car.chassis, alpha);
-  const body = art.body;
-  const wheel = art.wheel;
-  const wheelScale = spec.WHEEL_DRAW_SCALE || 1;
-  const spriteScale = (spec.WHEEL_X * 2) / (art.frontAxleX - art.rearAxleX);
-  const bodyCenterX = (art.rearAxleX + art.frontAxleX) / 2;
-  const bodyCenterY = body.y + body.h / 2;
-  const bodyOffsetX = ((body.x + body.w / 2) - bodyCenterX) * spriteScale;
-  const wheelCenterY = spec.WHEEL_Y - car.suspension.restLength;
-  const bodyOffsetY = wheelCenterY - (art.axleCenterY - bodyCenterY) * spriteScale;
-  const smoothing = drawingContext.imageSmoothingEnabled;
-  const quality = drawingContext.imageSmoothingQuality;
-  drawingContext.imageSmoothingEnabled = true;
-  drawingContext.imageSmoothingQuality = 'high';
-
-  // 1. Suspension
-  drawSuspension(alpha);
-
-  // 2. Wheel sprites (drawn behind body wheel arches/fenders)
-  drawSpriteWheel(car.wheelRear, alpha, wheel, spec, img);
-  drawSpriteWheel(car.wheelFront, alpha, wheel, spec, img);
-
-  // 3. Complete intact original vehicle body (zero cuts or clipping)
-  push();
-  translate(chassisPose.x, chassisPose.y);
-  rotate(chassisPose.angle);
-  const bodyW = body.w * spriteScale;
-  const bodyH = body.h * spriteScale;
-  const bodyLeft = bodyOffsetX - bodyW / 2;
-  const bodyTop = bodyOffsetY - bodyH / 2;
-  drawingContext.drawImage(img,
-    body.x, body.y, body.w, body.h,
-    bodyLeft, bodyTop, bodyW, bodyH);
-  pop();
-
-  drawingContext.imageSmoothingEnabled = smoothing;
-  drawingContext.imageSmoothingQuality = quality;
-}
-
-function drawSpriteWheel(body, alpha, crop, spec, imgSource = carSprites) {
+function drawGlobalWheel(body, alpha, crop, spec, imgSource) {
   const pose = interpolatedBodyPose(body, alpha);
   const r = (spec && spec.WHEEL_R) || CFG.CAR.WHEEL_R;
   const diameter = r * 2 * (spec.WHEEL_DRAW_SCALE || 1);
@@ -2963,21 +2865,5 @@ function drawSpriteWheel(body, alpha, crop, spec, imgSource = carSprites) {
   drawingContext.imageSmoothingQuality = quality;
 }
 
-function drawMonsterWheel(body, alpha, crop, spec) {
-  const pose = interpolatedBodyPose(body, alpha);
-  const r = (spec && spec.WHEEL_R) || 35;
-  const diameter = r * 2 * (spec.WHEEL_DRAW_SCALE || 1);
-  const smoothing = drawingContext.imageSmoothingEnabled;
-  const quality = drawingContext.imageSmoothingQuality;
-  drawingContext.imageSmoothingEnabled = true;
-  drawingContext.imageSmoothingQuality = 'high';
-  push();
-  translate(pose.x, pose.y);
-  rotate(pose.angle);
-  drawingContext.drawImage(monsterSprites,
-    crop.x, crop.y, crop.w, crop.h,
-    -diameter / 2, -diameter / 2, diameter, diameter);
-  pop();
-  drawingContext.imageSmoothingEnabled = smoothing;
-  drawingContext.imageSmoothingQuality = quality;
-}
+const drawSpriteWheel = drawGlobalWheel;
+const drawMonsterWheel = drawGlobalWheel;
