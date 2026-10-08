@@ -432,12 +432,9 @@ function resetWorld(full) {
   smoothedVx = 0;
   smoothedVy = 0;
   cam.x = spawnX;
-  if (isSmallTouchViewport()) {
-    const vScale = (vSpec.id === 'monster') ? 1.25 : 1.0;
-    cam.zoom = 0.72 / vScale;
-  } else {
-    cam.zoom = CFG.CAMERA.MAX_ZOOM || 0.84;
-  }
+  const specId = (vSpec && vSpec.id) || 'climber';
+  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.55 : (specId === 'buggy' ? 1.25 : 1.20));
+  cam.zoom = (CFG.CAMERA.MAX_ZOOM || 0.88) * framingRatio;
   cam.angle = 0;
 
   Events.on(engine, 'collisionStart', onCollisions);
@@ -968,21 +965,17 @@ function updateCamera(dt, alpha = 1) {
   // Dynamic Speed FOV & Nitro Boost Surge Zoom
   const spd = Math.abs(smoothedVx);
   const topSpeed = (car.spec && car.spec.TOP_SPEED) || CFG.CAR.TOP_SPEED;
-  const minZoom = CFG.CAMERA.MIN_ZOOM + (reducedMotion ? 0.04 : 0);
-  let tz = map(spd, topSpeed * 0.35, topSpeed, CFG.CAMERA.MAX_ZOOM, minZoom, true);
-  tz *= 1 - Math.max(rise, descent * 0.4) * (CFG.CAMERA.AIR_ZOOM_OUT || 0);
+  const minZoom = (CFG.CAMERA.MIN_ZOOM || 0.78) + (reducedMotion ? 0.04 : 0);
+  let tz = map(spd, topSpeed * 0.40, topSpeed, CFG.CAMERA.MAX_ZOOM || 0.88, minZoom, true);
+  tz *= 1 - Math.max(rise, descent * 0.3) * (CFG.CAMERA.AIR_ZOOM_OUT || 0.04);
   if (typeof nitro !== 'undefined' && nitro && nitro.active) {
-    tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.06);
+    tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.04);
   }
 
-  // Mobile version: apply zoomed-out framing and normalize larger vehicles
-  // so all cars match the spacious framing the user enjoyed on the climber:
-  if (isSmallTouchViewport()) {
-    tz *= 0.86;
-    const specId = (car.spec && car.spec.id) || 'climber';
-    const vehicleZoomScale = specId === 'monster' ? 1.25 : 1.0;
-    tz /= vehicleZoomScale;
-  }
+  // Frame all vehicles consistently with the Monster Truck scale & closeness
+  const specId = (car.spec && car.spec.id) || 'climber';
+  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.55 : (specId === 'buggy' ? 1.25 : 1.20));
+  tz *= framingRatio;
 
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
 }
@@ -1070,7 +1063,7 @@ function _drawGarageMonster(ctx, spec, cx, cy) {
 }
 
 function _drawGarageSpriteVehicle(ctx, spec, cx, cy, img, art) {
-  const targetW = (spec.WIDTH || 104) * 1.8;
+  const targetW = Math.max(185, (spec.WIDTH || 104) * 1.8);
   const drawScale = targetW / art.body.w;
   const inGameScale = (spec.WHEEL_X * 2) / (art.frontAxleX - art.rearAxleX);
   const garageZoom = drawScale / inGameScale;
@@ -1087,6 +1080,11 @@ function _drawGarageSpriteVehicle(ctx, spec, cx, cy, img, art) {
   const rearWheelX = bodyX + (art.rearAxleX - art.body.x) * drawScale;
   const frontWheelX = bodyX + (art.frontAxleX - art.body.x) * drawScale;
   const wheelY = bodyY + (art.axleCenterY - art.body.y) * drawScale;
+
+  const oldSmoothing = ctx.imageSmoothingEnabled;
+  const oldQuality = ctx.imageSmoothingQuality;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   // Clip out baked wheels so sprite body doesn't show duplicate wheels
   ctx.save();
@@ -1110,6 +1108,9 @@ function _drawGarageSpriteVehicle(ctx, spec, cx, cy, img, art) {
   ctx.drawImage(img,
     art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
     frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
+
+  ctx.imageSmoothingEnabled = oldSmoothing;
+  ctx.imageSmoothingQuality = oldQuality;
 }
 
 function _drawGarageClimber(ctx, spec, cx, cy) {
@@ -2663,7 +2664,9 @@ function drawCar(alpha = 1) {
     const wheelCenterY = spec.WHEEL_Y - car.suspension.restLength;
     const bodyOffsetY = wheelCenterY - (art.axleY - bodyCenterY) * spriteScale;
     const smoothing = drawingContext.imageSmoothingEnabled;
-    drawingContext.imageSmoothingEnabled = false;
+    const quality = drawingContext.imageSmoothingQuality;
+    drawingContext.imageSmoothingEnabled = true;
+    drawingContext.imageSmoothingQuality = 'high';
 
     push();
     translate(chassisPose.x, chassisPose.y);
@@ -2683,6 +2686,7 @@ function drawCar(alpha = 1) {
     drawMonsterWheel(car.wheelFront, alpha, art.wheel, spec);
 
     drawingContext.imageSmoothingEnabled = smoothing;
+    drawingContext.imageSmoothingQuality = quality;
     return;
   }
 
@@ -2922,7 +2926,9 @@ function drawSpriteCar(alpha, img, art, spec) {
   const wheelCenterY = spec.WHEEL_Y - car.suspension.restLength;
   const bodyOffsetY = wheelCenterY - (art.axleCenterY - bodyCenterY) * spriteScale;
   const smoothing = drawingContext.imageSmoothingEnabled;
-  drawingContext.imageSmoothingEnabled = false;
+  const quality = drawingContext.imageSmoothingQuality;
+  drawingContext.imageSmoothingEnabled = true;
+  drawingContext.imageSmoothingQuality = 'high';
 
   push();
   translate(chassisPose.x, chassisPose.y);
@@ -2952,6 +2958,7 @@ function drawSpriteCar(alpha, img, art, spec) {
   drawSpriteWheel(car.wheelRear, alpha, wheel, spec, img);
   drawSpriteWheel(car.wheelFront, alpha, wheel, spec, img);
   drawingContext.imageSmoothingEnabled = smoothing;
+  drawingContext.imageSmoothingQuality = quality;
 }
 
 function drawSpriteWheel(body, alpha, crop, spec, imgSource = carSprites) {
@@ -2959,7 +2966,9 @@ function drawSpriteWheel(body, alpha, crop, spec, imgSource = carSprites) {
   const r = (spec && spec.WHEEL_R) || CFG.CAR.WHEEL_R;
   const diameter = r * 2 * (spec.WHEEL_DRAW_SCALE || 1);
   const smoothing = drawingContext.imageSmoothingEnabled;
-  drawingContext.imageSmoothingEnabled = false;
+  const quality = drawingContext.imageSmoothingQuality;
+  drawingContext.imageSmoothingEnabled = true;
+  drawingContext.imageSmoothingQuality = 'high';
   push();
   translate(pose.x, pose.y);
   rotate(pose.angle);
@@ -2968,6 +2977,7 @@ function drawSpriteWheel(body, alpha, crop, spec, imgSource = carSprites) {
     -diameter / 2, -diameter / 2, diameter, diameter);
   pop();
   drawingContext.imageSmoothingEnabled = smoothing;
+  drawingContext.imageSmoothingQuality = quality;
 }
 
 function drawMonsterWheel(body, alpha, crop, spec) {
@@ -2975,7 +2985,9 @@ function drawMonsterWheel(body, alpha, crop, spec) {
   const r = (spec && spec.WHEEL_R) || 35;
   const diameter = r * 2 * (spec.WHEEL_DRAW_SCALE || 1);
   const smoothing = drawingContext.imageSmoothingEnabled;
-  drawingContext.imageSmoothingEnabled = false;
+  const quality = drawingContext.imageSmoothingQuality;
+  drawingContext.imageSmoothingEnabled = true;
+  drawingContext.imageSmoothingQuality = 'high';
   push();
   translate(pose.x, pose.y);
   rotate(pose.angle);
@@ -2984,4 +2996,5 @@ function drawMonsterWheel(body, alpha, crop, spec) {
     -diameter / 2, -diameter / 2, diameter, diameter);
   pop();
   drawingContext.imageSmoothingEnabled = smoothing;
+  drawingContext.imageSmoothingQuality = quality;
 }

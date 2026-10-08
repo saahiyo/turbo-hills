@@ -135,7 +135,7 @@ const CFG = {
       WIDTH: 98,
       HEIGHT: 20,
       WHEEL_R: 15,
-      WHEEL_DRAW_SCALE: 1.2,
+      WHEEL_DRAW_SCALE: 1.22,
       WHEEL_X: 40,
       WHEEL_Y: 28,
       ENGINE_TORQUE: 0.17,
@@ -173,7 +173,7 @@ const CFG = {
       WIDTH: 76,
       HEIGHT: 18,
       WHEEL_R: 15,
-      WHEEL_DRAW_SCALE: 1.15,
+      WHEEL_DRAW_SCALE: 1.22,
       WHEEL_X: 30,
       WHEEL_Y: 26,
       ENGINE_TORQUE: 0.16,
@@ -310,12 +310,12 @@ const CFG = {
     FOLLOW_Y: 0.05,
     LOOKAHEAD: 0.35,
     Y_OFFSET: 55,
-    MIN_ZOOM: 0.68,
-    MAX_ZOOM: 0.84,
-    AIR_ZOOM_OUT: 0.10, // extra zoom-out factor at the top of a jump
+    MIN_ZOOM: 0.78,
+    MAX_ZOOM: 0.88,
+    AIR_ZOOM_OUT: 0.04, // subtle zoom-out factor at the top of a jump
     AIR_LIFT: 35,      // px the camera smoothly lifts during sustained jumps
     DESCENT_LEAD: 25,  // px the camera smoothly leads downward during sustained descent
-    BOOST_ZOOM_OUT: 0.06, // subtle FOV pull-back during nitro boost
+    BOOST_ZOOM_OUT: 0.04, // subtle FOV pull-back during nitro boost
     MAX_TILT: 0.03,    // subtle Dutch tilt in radians (~1.7 deg)
   },
   COLLECT: {
