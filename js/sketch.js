@@ -1086,28 +1086,18 @@ function _drawGarageSpriteVehicle(ctx, spec, cx, cy, img, art) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // Clip out baked wheels so sprite body doesn't show duplicate wheels
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bodyX, bodyY, bodyW, bodyH);
-  const tireR = art.bakedWheelRadius * drawScale * wheelScale;
-  for (const wx of [rearWheelX, frontWheelX]) {
-    ctx.moveTo(wx + tireR, wheelY);
-    ctx.arc(wx, wheelY, tireR, 0, Math.PI * 2);
-  }
-  ctx.clip('evenodd');
-  ctx.drawImage(img,
-    art.body.x, art.body.y, art.body.w, art.body.h,
-    bodyX, bodyY, bodyW, bodyH);
-  ctx.restore();
-
-  // Draw wheel sprites at axles
+  // 1. Draw wheel sprites at axles (behind vehicle body)
   ctx.drawImage(img,
     art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
     rearWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
   ctx.drawImage(img,
     art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
     frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
+
+  // 2. Draw complete original vehicle body (100% intact, zero cuts)
+  ctx.drawImage(img,
+    art.body.x, art.body.y, art.body.w, art.body.h,
+    bodyX, bodyY, bodyW, bodyH);
 
   ctx.imageSmoothingEnabled = oldSmoothing;
   ctx.imageSmoothingQuality = oldQuality;
@@ -2930,6 +2920,14 @@ function drawSpriteCar(alpha, img, art, spec) {
   drawingContext.imageSmoothingEnabled = true;
   drawingContext.imageSmoothingQuality = 'high';
 
+  // 1. Suspension
+  drawSuspension(alpha);
+
+  // 2. Wheel sprites (drawn behind body wheel arches/fenders)
+  drawSpriteWheel(car.wheelRear, alpha, wheel, spec, img);
+  drawSpriteWheel(car.wheelFront, alpha, wheel, spec, img);
+
+  // 3. Complete intact original vehicle body (zero cuts or clipping)
   push();
   translate(chassisPose.x, chassisPose.y);
   rotate(chassisPose.angle);
@@ -2937,26 +2935,11 @@ function drawSpriteCar(alpha, img, art, spec) {
   const bodyH = body.h * spriteScale;
   const bodyLeft = bodyOffsetX - bodyW / 2;
   const bodyTop = bodyOffsetY - bodyH / 2;
-  const ctx = drawingContext;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bodyLeft, bodyTop, bodyW, bodyH);
-  for (const axleX of [art.rearAxleX, art.frontAxleX]) {
-    const tireX = bodyOffsetX + (axleX - bodyCenterX) * spriteScale;
-    const tireY = bodyOffsetY + (art.axleCenterY - bodyCenterY) * spriteScale;
-    ctx.moveTo(tireX + art.bakedWheelRadius * spriteScale * wheelScale, tireY);
-    ctx.arc(tireX, tireY, art.bakedWheelRadius * spriteScale * wheelScale, 0, TWO_PI);
-  }
-  ctx.clip('evenodd');
-  ctx.drawImage(img,
+  drawingContext.drawImage(img,
     body.x, body.y, body.w, body.h,
     bodyLeft, bodyTop, bodyW, bodyH);
-  ctx.restore();
   pop();
 
-  drawSuspension(alpha);
-  drawSpriteWheel(car.wheelRear, alpha, wheel, spec, img);
-  drawSpriteWheel(car.wheelFront, alpha, wheel, spec, img);
   drawingContext.imageSmoothingEnabled = smoothing;
   drawingContext.imageSmoothingQuality = quality;
 }
