@@ -45,6 +45,8 @@ let clouds = [];
 let input = { gas: false, brake: false, left: false, right: false };
 let lastFrame = 0;
 let carSprites = null;
+let buggySprites = null;
+let motoSprites = null;
 let monsterSprites = null;
 let pickupsImg = null;
 let terrainTexture = null;
@@ -142,14 +144,34 @@ const TERRAIN_SPRITE_ART = {
   },
 };
 
-const CAR_ART = {
-  body: { x: 39, y: 171, w: 1251, h: 510 },
-  wheel: { x: 1380, y: 383, w: 357, h: 358 },
-  rearAxleX: 305,
-  frontAxleX: 1024,
-  axleCenterY: 618,
-  bakedWheelRadius: 118,
+const JEEP_ART = {
+  body: { x: 42, y: 210, w: 1295, h: 510 },
+  wheel: { x: 1401, y: 489, w: 337, h: 340 },
+  rearAxleX: 295,
+  frontAxleX: 1045,
+  axleCenterY: 672,
+  bakedWheelRadius: 169,
 };
+
+const BUGGY_ART = {
+  body: { x: 48, y: 195, w: 1302, h: 492 },
+  wheel: { x: 1350, y: 452, w: 399, h: 345 },
+  rearAxleX: 235,
+  frontAxleX: 1095,
+  axleCenterY: 655,
+  bakedWheelRadius: 172.5,
+};
+
+const MOTO_ART = {
+  body: { x: 109, y: 114, w: 1084, h: 631 },
+  wheel: { x: 1390, y: 483, w: 350, h: 354 },
+  rearAxleX: 180,
+  frontAxleX: 1035,
+  axleCenterY: 745,
+  bakedWheelRadius: 176,
+};
+
+const CAR_ART = JEEP_ART;
 
 function maxFuel() { return CFG.FUEL.MAX + Game.upgrades.tank * CFG.FUEL.TANK_PER_LEVEL; }
 
@@ -210,10 +232,22 @@ function setup() {
   carSprites = document.getElementById('car-sprites-source');
   if (carSprites) {
     carSprites.addEventListener('error', () => {
-      console.error('Could not load assets/car-sprites.png');
+      console.error('Could not load assets/jeep.png');
     }, { once: true });
   } else {
     console.error('Missing #car-sprites-source image element');
+  }
+  buggySprites = document.getElementById('buggy-sprites-source');
+  if (buggySprites) {
+    buggySprites.addEventListener('error', () => {
+      console.error('Could not load assets/dune_buggy.png');
+    }, { once: true });
+  }
+  motoSprites = document.getElementById('moto-sprites-source');
+  if (motoSprites) {
+    motoSprites.addEventListener('error', () => {
+      console.error('Could not load assets/motorcross_bike.png');
+    }, { once: true });
   }
   monsterSprites = document.getElementById('monster-sprites-source');
   if (monsterSprites) {
@@ -988,6 +1022,10 @@ function updateGarageShowcaseCanvas() {
     _drawGarageMonster(ctx, spec, cx, cy);
   } else if (spec.id === 'climber' && carSprites && carSprites.naturalWidth > 0) {
     _drawGarageClimber(ctx, spec, cx, cy);
+  } else if (spec.id === 'buggy' && buggySprites && buggySprites.naturalWidth > 0) {
+    _drawGarageBuggy(ctx, spec, cx, cy);
+  } else if (spec.id === 'moto' && motoSprites && motoSprites.naturalWidth > 0) {
+    _drawGarageMoto(ctx, spec, cx, cy);
   } else {
     _drawGarageVector(ctx, spec, cx, cy);
   }
@@ -1031,51 +1069,59 @@ function _drawGarageMonster(ctx, spec, cx, cy) {
     frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
 }
 
-function _drawGarageClimber(ctx, spec, cx, cy) {
-  const body = CAR_ART.body;
-  const wheel = CAR_ART.wheel;
-
+function _drawGarageSpriteVehicle(ctx, spec, cx, cy, img, art) {
   const targetW = (spec.WIDTH || 104) * 1.8;
-  const drawScale = targetW / body.w;
-  const inGameScale = (spec.WHEEL_X * 2) / (CAR_ART.frontAxleX - CAR_ART.rearAxleX);
+  const drawScale = targetW / art.body.w;
+  const inGameScale = (spec.WHEEL_X * 2) / (art.frontAxleX - art.rearAxleX);
   const garageZoom = drawScale / inGameScale;
 
-  const bodyW = body.w * drawScale;
-  const bodyH = body.h * drawScale;
+  const bodyW = art.body.w * drawScale;
+  const bodyH = art.body.h * drawScale;
   const wheelScale = spec.WHEEL_DRAW_SCALE || 1;
-  // Match the in-game wheel diameter so the garage sprite does not get inflated tires.
   const wheelD = (spec.WHEEL_R || 14) * 2 * wheelScale * garageZoom;
 
   const bodyX = cx - bodyW / 2;
   const bodyY = cy - bodyH / 2 - wheelD * 0.15;
 
   // Axle positions
-  const rearWheelX = bodyX + (CAR_ART.rearAxleX - body.x) * drawScale;
-  const frontWheelX = bodyX + (CAR_ART.frontAxleX - body.x) * drawScale;
-  const wheelY = bodyY + (CAR_ART.axleCenterY - body.y) * drawScale;
+  const rearWheelX = bodyX + (art.rearAxleX - art.body.x) * drawScale;
+  const frontWheelX = bodyX + (art.frontAxleX - art.body.x) * drawScale;
+  const wheelY = bodyY + (art.axleCenterY - art.body.y) * drawScale;
 
   // Clip out baked wheels so sprite body doesn't show duplicate wheels
   ctx.save();
   ctx.beginPath();
   ctx.rect(bodyX, bodyY, bodyW, bodyH);
-  const tireR = CAR_ART.bakedWheelRadius * drawScale * wheelScale;
+  const tireR = art.bakedWheelRadius * drawScale * wheelScale;
   for (const wx of [rearWheelX, frontWheelX]) {
     ctx.moveTo(wx + tireR, wheelY);
     ctx.arc(wx, wheelY, tireR, 0, Math.PI * 2);
   }
   ctx.clip('evenodd');
-  ctx.drawImage(carSprites,
-    body.x, body.y, body.w, body.h,
+  ctx.drawImage(img,
+    art.body.x, art.body.y, art.body.w, art.body.h,
     bodyX, bodyY, bodyW, bodyH);
   ctx.restore();
 
   // Draw wheel sprites at axles
-  ctx.drawImage(carSprites,
-    wheel.x, wheel.y, wheel.w, wheel.h,
+  ctx.drawImage(img,
+    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
     rearWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
-  ctx.drawImage(carSprites,
-    wheel.x, wheel.y, wheel.w, wheel.h,
+  ctx.drawImage(img,
+    art.wheel.x, art.wheel.y, art.wheel.w, art.wheel.h,
     frontWheelX - wheelD / 2, wheelY - wheelD / 2, wheelD, wheelD);
+}
+
+function _drawGarageClimber(ctx, spec, cx, cy) {
+  _drawGarageSpriteVehicle(ctx, spec, cx, cy, carSprites, JEEP_ART);
+}
+
+function _drawGarageBuggy(ctx, spec, cx, cy) {
+  _drawGarageSpriteVehicle(ctx, spec, cx, cy, buggySprites, BUGGY_ART);
+}
+
+function _drawGarageMoto(ctx, spec, cx, cy) {
+  _drawGarageSpriteVehicle(ctx, spec, cx, cy, motoSprites, MOTO_ART);
 }
 
 function _drawGarageVector(ctx, spec, cx, cy) {
@@ -2504,7 +2550,7 @@ function drawWheel(w, alpha, spec) {
 
 function drawSuspension(alpha) {
   const spec = (car && car.spec) || CFG.CAR;
-  if (!car || (spec.id !== 'climber' && spec.id !== 'monster')) return;
+  if (!car) return;
   const pose = interpolatedBodyPose(car.chassis, alpha);
   const cos = Math.cos(pose.angle), sin = Math.sin(pose.angle);
   const wheels = [car.wheelRear, car.wheelFront];
@@ -2517,8 +2563,19 @@ function drawSuspension(alpha) {
     const length = Math.hypot(dx, dy) || 1;
     const nx = -dy / length, ny = dx / length;
     push();
-    stroke(spec.id === 'monster' ? 190 : 225, spec.id === 'monster' ? 202 : 230, 220);
-    strokeWeight(spec.id === 'monster' ? 4 : 2.5);
+    if (spec.id === 'monster') {
+      stroke(190, 202, 220);
+      strokeWeight(4);
+    } else if (spec.id === 'buggy') {
+      stroke(230, 190, 50); // Gold performance coilover
+      strokeWeight(2.5);
+    } else if (spec.id === 'moto') {
+      stroke(215, 220, 230); // Chrome stanchion / swingarm
+      strokeWeight(2.5);
+    } else {
+      stroke(225, 230, 220);
+      strokeWeight(2.5);
+    }
     line(ax, ay, wheelPose.x, wheelPose.y);
     const amplitude = Math.min(4, Math.abs(dx * nx + dy * ny) * 0.5 + 1.5);
     strokeWeight(spec.id === 'monster' ? 3 : 2);
@@ -2629,48 +2686,21 @@ function drawCar(alpha = 1) {
     return;
   }
 
-  // 2. Classic Climber Sprite
+  // 2. Trail Jeep Sprite (Starting Vehicle, id: 'climber')
   if (spec.id === 'climber' && spec.sprite && carSprites && carSprites.naturalWidth > 0) {
-    const body = CAR_ART.body;
-    const wheel = CAR_ART.wheel;
-    const wheelScale = spec.WHEEL_DRAW_SCALE || 1;
-    const spriteScale = (spec.WHEEL_X * 2) / (CAR_ART.frontAxleX - CAR_ART.rearAxleX);
-    const bodyCenterX = (CAR_ART.rearAxleX + CAR_ART.frontAxleX) / 2;
-    const bodyCenterY = body.y + body.h / 2;
-    const bodyOffsetX = ((body.x + body.w / 2) - bodyCenterX) * spriteScale;
-    const wheelCenterY = spec.WHEEL_Y - car.suspension.restLength;
-    const bodyOffsetY = wheelCenterY - (CAR_ART.axleCenterY - bodyCenterY) * spriteScale;
-    const smoothing = drawingContext.imageSmoothingEnabled;
-    drawingContext.imageSmoothingEnabled = false;
+    drawSpriteCar(alpha, carSprites, JEEP_ART, spec);
+    return;
+  }
 
-    push();
-    translate(chassisPose.x, chassisPose.y);
-    rotate(chassisPose.angle);
-    const bodyW = body.w * spriteScale;
-    const bodyH = body.h * spriteScale;
-    const bodyLeft = bodyOffsetX - bodyW / 2;
-    const bodyTop = bodyOffsetY - bodyH / 2;
-    const ctx = drawingContext;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(bodyLeft, bodyTop, bodyW, bodyH);
-    for (const axleX of [CAR_ART.rearAxleX, CAR_ART.frontAxleX]) {
-      const tireX = bodyOffsetX + (axleX - bodyCenterX) * spriteScale;
-      const tireY = bodyOffsetY + (CAR_ART.axleCenterY - bodyCenterY) * spriteScale;
-      ctx.moveTo(tireX + CAR_ART.bakedWheelRadius * spriteScale * wheelScale, tireY);
-      ctx.arc(tireX, tireY, CAR_ART.bakedWheelRadius * spriteScale * wheelScale, 0, TWO_PI);
-    }
-    ctx.clip('evenodd');
-    ctx.drawImage(carSprites,
-      body.x, body.y, body.w, body.h,
-      bodyLeft, bodyTop, bodyW, bodyH);
-    ctx.restore();
-    pop();
+  // 3. Dune Buggy Sprite
+  if (spec.id === 'buggy' && spec.sprite && buggySprites && buggySprites.naturalWidth > 0) {
+    drawSpriteCar(alpha, buggySprites, BUGGY_ART, spec);
+    return;
+  }
 
-    drawSuspension(alpha);
-    drawSpriteWheel(car.wheelRear, alpha, wheel, spec);
-    drawSpriteWheel(car.wheelFront, alpha, wheel, spec);
-    drawingContext.imageSmoothingEnabled = smoothing;
+  // 4. Motocross Pro Sprite
+  if (spec.id === 'moto' && spec.sprite && motoSprites && motoSprites.naturalWidth > 0) {
+    drawSpriteCar(alpha, motoSprites, MOTO_ART, spec);
     return;
   }
 
@@ -2880,7 +2910,51 @@ function drawCar(alpha = 1) {
   drawWheel(car.wheelFront, alpha, spec);
 }
 
-function drawSpriteWheel(body, alpha, crop, spec) {
+function drawSpriteCar(alpha, img, art, spec) {
+  const chassisPose = interpolatedBodyPose(car.chassis, alpha);
+  const body = art.body;
+  const wheel = art.wheel;
+  const wheelScale = spec.WHEEL_DRAW_SCALE || 1;
+  const spriteScale = (spec.WHEEL_X * 2) / (art.frontAxleX - art.rearAxleX);
+  const bodyCenterX = (art.rearAxleX + art.frontAxleX) / 2;
+  const bodyCenterY = body.y + body.h / 2;
+  const bodyOffsetX = ((body.x + body.w / 2) - bodyCenterX) * spriteScale;
+  const wheelCenterY = spec.WHEEL_Y - car.suspension.restLength;
+  const bodyOffsetY = wheelCenterY - (art.axleCenterY - bodyCenterY) * spriteScale;
+  const smoothing = drawingContext.imageSmoothingEnabled;
+  drawingContext.imageSmoothingEnabled = false;
+
+  push();
+  translate(chassisPose.x, chassisPose.y);
+  rotate(chassisPose.angle);
+  const bodyW = body.w * spriteScale;
+  const bodyH = body.h * spriteScale;
+  const bodyLeft = bodyOffsetX - bodyW / 2;
+  const bodyTop = bodyOffsetY - bodyH / 2;
+  const ctx = drawingContext;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bodyLeft, bodyTop, bodyW, bodyH);
+  for (const axleX of [art.rearAxleX, art.frontAxleX]) {
+    const tireX = bodyOffsetX + (axleX - bodyCenterX) * spriteScale;
+    const tireY = bodyOffsetY + (art.axleCenterY - bodyCenterY) * spriteScale;
+    ctx.moveTo(tireX + art.bakedWheelRadius * spriteScale * wheelScale, tireY);
+    ctx.arc(tireX, tireY, art.bakedWheelRadius * spriteScale * wheelScale, 0, TWO_PI);
+  }
+  ctx.clip('evenodd');
+  ctx.drawImage(img,
+    body.x, body.y, body.w, body.h,
+    bodyLeft, bodyTop, bodyW, bodyH);
+  ctx.restore();
+  pop();
+
+  drawSuspension(alpha);
+  drawSpriteWheel(car.wheelRear, alpha, wheel, spec, img);
+  drawSpriteWheel(car.wheelFront, alpha, wheel, spec, img);
+  drawingContext.imageSmoothingEnabled = smoothing;
+}
+
+function drawSpriteWheel(body, alpha, crop, spec, imgSource = carSprites) {
   const pose = interpolatedBodyPose(body, alpha);
   const r = (spec && spec.WHEEL_R) || CFG.CAR.WHEEL_R;
   const diameter = r * 2 * (spec.WHEEL_DRAW_SCALE || 1);
@@ -2889,7 +2963,7 @@ function drawSpriteWheel(body, alpha, crop, spec) {
   push();
   translate(pose.x, pose.y);
   rotate(pose.angle);
-  drawingContext.drawImage(carSprites,
+  drawingContext.drawImage(imgSource,
     crop.x, crop.y, crop.w, crop.h,
     -diameter / 2, -diameter / 2, diameter, diameter);
   pop();
