@@ -6,7 +6,7 @@ const { Engine, Bodies, Composite, Constraint, Events, Query, Body } = Matter;
 
 let engine, world, terrain, car;
 let startWall = null;
-let cam = { x: 0, y: 0, zoom: 0.84, angle: 0, impactY: 0, impactVy: 0 };
+let cam = { x: 0, y: 0, zoom: 0.84, angle: 0 };
 let shake = 0;
 let acc = 0;
 const accumulator = { value: 0 };
@@ -177,6 +177,7 @@ window.Cargame = {
 };
 window.Cargame.getNitro = () => ({ meter: nitro.meter, active: nitro.active, best: combo.best, mult: combo.mult });
 window.Cargame.getCombo = () => ({ mult: combo.mult, chain: combo.chain, best: combo.best, timer: combo.timer });
+window.Cargame.getCam = () => ({ x: cam.x, y: cam.y, zoom: cam.zoom, angle: cam.angle });
 
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', (e) => {
@@ -391,12 +392,11 @@ function resetWorld(full) {
   terrain.ensureAround(spawnX);
   lastBiomeIndex = terrain.biomeAt(spawnX).index;
   smoothedVx = 0;
+  smoothedVy = 0;
   cam.x = spawnX;
   cam.y = terrain.heightAt(spawnX) + CFG.CAMERA.Y_OFFSET;
   cam.zoom = isSmallTouchViewport() ? 0.72 : (CFG.CAMERA.MAX_ZOOM || 0.84);
   cam.angle = 0;
-  cam.impactY = 0;
-  cam.impactVy = 0;
 
   Events.on(engine, 'collisionStart', onCollisions);
 }
@@ -528,9 +528,6 @@ function onCollisions(evt) {
     car.applySuspensionImpact(impactWheel, severity);
     const damper = Math.max(Math.abs(car.suspensionState.rear.damperVelocity), Math.abs(car.suspensionState.front.damperVelocity));
     Game.sound.thump(severity, damper);
-    if (!reducedMotion && severity > 0.15) {
-      cam.impactVy = (cam.impactVy || 0) + severity * 12;
-    }
     if (severity > 0.52) {
       const count = reducedMotion ? 2 : Math.round(2 + severity * 7);
       for (let i = 0; i < count; i++) spawnLandingParticle(impactWheel.position.x, terrain.heightAt(impactWheel.position.x) - 2, severity, i);
@@ -873,6 +870,7 @@ function gameOver(reason) {
 /* ---------------- camera ---------------- */
 
 let smoothedVx = 0;
+let smoothedVy = 0;
 
 function isSmallTouchViewport() {
   try {
@@ -886,50 +884,37 @@ function updateCamera(dt, alpha = 1) {
   const f = dt / 16.67;
   const pose = interpolatedBodyPose(car.chassis, alpha);
   const rawForwardSpeed = car.forwardSpeed();
+  const rawVy = car.chassis.velocity ? car.chassis.velocity.y : 0;
   smoothedVx = lerp(smoothedVx, rawForwardSpeed, clamp(1 - Math.pow(0.85, f), 0, 1));
+  smoothedVy = lerp(smoothedVy, rawVy, clamp(1 - Math.pow(0.88, f), 0, 1));
 
   // Trajectory lift & landing anticipation:
-  // Rising lifts camera to frame jump arc; descending leads downward so player sees upcoming slopes/landing early.
-  const isAir = car.airborne();
-  const vy = car.chassis.velocity ? car.chassis.velocity.y : 0;
-  const rise = isAir ? clamp(-vy / 7, 0, 1) : 0;
-  const descent = isAir ? clamp(vy / 8, 0, 1) : 0;
+  // Smoothly blend in air lead ONLY during genuine sustained jumps (airTime > 0.15s),
+  // preventing 1-frame wheel skips on bumps from causing vertical camera jumps.
+  const isAirborne = typeof airTime === 'number' && airTime > 0.15;
+  const airBlend = isAirborne ? clamp((airTime - 0.15) / 0.25, 0, 1) : 0;
+
+  // Use low-pass filtered smoothedVy to eliminate high-frequency spring spikes
+  const rise = clamp(-smoothedVy / 10, 0, 1) * airBlend;
+  const descent = clamp(smoothedVy / 12, 0, 1) * airBlend;
+  const airLead = -rise * (CFG.CAMERA.AIR_LIFT || 35) + descent * (CFG.CAMERA.DESCENT_LEAD || 25);
 
   const lookTime = 0.24;
   const look = clamp(smoothedVx * lookTime * 60 * CFG.CAMERA.LOOKAHEAD, -60, 120);
   const targetX = pose.x + look;
-  const airLead = -rise * (CFG.CAMERA.AIR_LIFT || 70) + descent * (CFG.CAMERA.DESCENT_LEAD || 60);
   const targetY = pose.y + CFG.CAMERA.Y_OFFSET + airLead;
 
-  // Dual-zone terrain smoothing: softens micro-bumps while keeping snappy tracking on large drops
-  const dy = Math.abs(targetY - cam.y);
-  const followSoftener = (!isAir && dy < 3.0) ? 0.65 : 1.0;
+  // Stable exponential camera follow (rock-solid tracking without abrupt threshold switches)
   const followRateX = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_X, f);
-  const followRateY = (1 - Math.pow(1 - CFG.CAMERA.FOLLOW_Y, f)) * followSoftener;
+  const followRateY = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_Y, f);
   cam.x = lerp(cam.x, targetX, clamp(followRateX, 0, 1));
   cam.y = lerp(cam.y, targetY, clamp(followRateY, 0, 1));
 
-  // Damped harmonic spring oscillator for directional suspension landing shock
-  if (!reducedMotion && (cam.impactY || cam.impactVy)) {
-    const k = 0.24;
-    const c = 0.72;
-    const springAcc = -k * (cam.impactY || 0) - c * (cam.impactVy || 0);
-    cam.impactVy = ((cam.impactVy || 0) + springAcc * f) * Math.pow(0.92, f);
-    cam.impactY = ((cam.impactY || 0) + (cam.impactVy || 0) * f);
-    if (Math.abs(cam.impactY) < 0.08 && Math.abs(cam.impactVy) < 0.08) {
-      cam.impactY = 0;
-      cam.impactVy = 0;
-    }
-  } else {
-    cam.impactY = 0;
-    cam.impactVy = 0;
-  }
-
   // Subtle dynamic Dutch tilt (leans gently into steep climbs and airborne pitch)
   if (!reducedMotion) {
-    const maxTilt = CFG.CAMERA.MAX_TILT || 0.035;
-    const targetTilt = clamp(car.chassis.angle * 0.10, -maxTilt, maxTilt);
-    cam.angle = lerp(cam.angle || 0, targetTilt, clamp(0.08 * f, 0, 1));
+    const maxTilt = CFG.CAMERA.MAX_TILT || 0.03;
+    const targetTilt = clamp(car.chassis.angle * 0.08, -maxTilt, maxTilt);
+    cam.angle = lerp(cam.angle || 0, targetTilt, clamp(0.06 * f, 0, 1));
   } else {
     cam.angle = 0;
   }
@@ -941,7 +926,7 @@ function updateCamera(dt, alpha = 1) {
   let tz = map(spd, topSpeed * 0.35, topSpeed, CFG.CAMERA.MAX_ZOOM, minZoom, true);
   tz *= 1 - Math.max(rise, descent * 0.4) * (CFG.CAMERA.AIR_ZOOM_OUT || 0);
   if (typeof nitro !== 'undefined' && nitro && nitro.active) {
-    tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.07);
+    tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.06);
   }
   if (isSmallTouchViewport()) tz *= 0.86;
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
@@ -1356,7 +1341,7 @@ function render(state, alpha = 1, dt = 16.67) {
   translate(width / 2 + sx, height / 2 + sy);
   scale(cam.zoom);
   if (cam.angle && !reducedMotion) rotate(cam.angle);
-  translate(-cam.x, -(cam.y + (cam.impactY || 0)));
+  translate(-cam.x, -cam.y);
 
   drawTerrain();
   drawRuts();

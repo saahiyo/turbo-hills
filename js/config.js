@@ -310,11 +310,11 @@ const CFG = {
     Y_OFFSET: 55,
     MIN_ZOOM: 0.68,
     MAX_ZOOM: 0.84,
-    AIR_ZOOM_OUT: 0.12, // extra zoom-out factor at the top of a jump
-    AIR_LIFT: 70,      // px the camera rises while the car is climbing
-    DESCENT_LEAD: 60,  // px the camera leads downward during steep air descent
-    BOOST_ZOOM_OUT: 0.07, // extra FOV pull-back during nitro boost
-    MAX_TILT: 0.035,   // max subtle Dutch tilt in radians (~2 deg)
+    AIR_ZOOM_OUT: 0.10, // extra zoom-out factor at the top of a jump
+    AIR_LIFT: 35,      // px the camera smoothly lifts during sustained jumps
+    DESCENT_LEAD: 25,  // px the camera smoothly leads downward during sustained descent
+    BOOST_ZOOM_OUT: 0.06, // subtle FOV pull-back during nitro boost
+    MAX_TILT: 0.03,    // subtle Dutch tilt in radians (~1.7 deg)
   },
   COLLECT: {
     COIN_R: 13,
