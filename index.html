@@ -32,16 +32,29 @@
       <!-- Hill Climb Racing Clean Topbar -->
       <div class="hcr-topbar">
         <!-- Left: Fuel + Coins + Score -->
+        <!-- Left: Fuel + Nitro Meters + Coins + Score -->
         <div class="hcr-top-left">
-          <div class="hcr-fuel-gauge" title="Fuel">
-            <span class="hcr-fuel-icon">⛽</span>
-            <div class="hcr-fuel-track" role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-              <div id="fuel-fill" class="fuel-fill" style="width: 100%;"></div>
-              <span id="fuel-value" class="hcr-fuel-text">100%</span>
+          <div class="hcr-gauges-col">
+            <div class="hcr-fuel-gauge" title="Fuel">
+              <span class="hcr-fuel-icon">⛽</span>
+              <div class="hcr-fuel-track" role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div id="fuel-fill" class="fuel-fill" style="width: 100%;"></div>
+                <span id="fuel-value" class="hcr-fuel-text">100%</span>
+              </div>
+              <!-- Test / Diagnostic compatibility IDs -->
+              <span id="fuel-drain" class="hidden-diag">--/s</span>
+              <span id="fuel-eta" class="hidden-diag">--</span>
             </div>
-            <!-- Test / Diagnostic compatibility IDs -->
-            <span id="fuel-drain" class="hidden-diag">--/s</span>
-            <span id="fuel-eta" class="hidden-diag">--</span>
+
+            <!-- Turbo / Nitro Bar below Petrol Bar (visible on PC / wide viewports) -->
+            <div class="hcr-nitro-gauge nitro-wrap" title="Turbo / Nitro Boost (Hold SPACE / SHIFT)">
+              <span class="hcr-nitro-icon">⚡</span>
+              <div class="hcr-nitro-track nitro-bar" role="progressbar" aria-label="Nitro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div id="nitro-fill" class="nitro-fill" style="width: 100%;"></div>
+                <span id="nitro-bar-text" class="hcr-nitro-text">100%</span>
+              </div>
+              <div id="nitro-hint" class="hidden-diag"></div>
+            </div>
           </div>
 
           <div class="hcr-stat-pill coins" role="status">
@@ -80,7 +93,6 @@
           <!-- Compatibility elements for test queries -->
           <span id="hud-speed" class="hidden-diag">0</span>
           <span id="speed-fill" class="hidden-diag"></span>
-          <div class="nitro-wrap hidden-diag" style="display:none;"><div id="nitro-fill"></div><div id="nitro-hint"></div></div>
         </div>
       </div>
 
@@ -259,7 +271,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Monster Crusher</h3>
-                    <span class="vehicle-cost-badge">150 🪙</span>
+                    <span class="vehicle-cost-badge">250 🪙</span>
                   </div>
                   <p>Giant 36px bouncy tires & massive torque</p>
                   <div class="stat-bars">
@@ -272,7 +284,7 @@
                     <div class="skins-swatches" id="monster-skins-swatches"></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 150 🪙</button>
+                <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 250 🪙</button>
               </article>
 
               <article class="vehicle-card" data-vehicle="buggy">
@@ -280,7 +292,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Dune Buggy</h3>
-                    <span class="vehicle-cost-badge">300 🪙</span>
+                    <span class="vehicle-cost-badge">500 🪙</span>
                   </div>
                   <p>Lightweight speed demon with high air agility</p>
                   <div class="stat-bars">
@@ -289,7 +301,7 @@
                      <div class="stat-bar-row" aria-label="Agility 80"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-buggy" class="btn primary vehicle-action-btn" data-id="buggy">UNLOCK · 300 🪙</button>
+                <button id="btn-vehicle-buggy" class="btn primary vehicle-action-btn" data-id="buggy">UNLOCK · 500 🪙</button>
               </article>
 
               <article class="vehicle-card" data-vehicle="moto">
@@ -297,7 +309,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Motocross Pro</h3>
-                    <span class="vehicle-cost-badge">450 🪙</span>
+                    <span class="vehicle-cost-badge">750 🪙</span>
                   </div>
                   <p>Ultra agile 2-wheeler for insane flips</p>
                   <div class="stat-bars">
@@ -306,7 +318,7 @@
                      <div class="stat-bar-row" aria-label="Agility 95"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-moto" class="btn primary vehicle-action-btn" data-id="moto">UNLOCK · 450 🪙</button>
+                <button id="btn-vehicle-moto" class="btn primary vehicle-action-btn" data-id="moto">UNLOCK · 750 🪙</button>
               </article>
             </div>
 

@@ -174,7 +174,11 @@ window.Cargame = {
   resume() { Game.setScreen('play'); },
   toMenu() { Game.setScreen('menu'); resetWorld(true); },
   dismissPreloader() { if (Game && Game.preloader) Game.preloader.dismiss(true); },
+  resetWorld(full = true) { resetWorld(full); },
 };
+if (typeof window !== 'undefined') {
+  window.resetWorld = resetWorld;
+}
 window.Cargame.getNitro = () => ({ meter: nitro.meter, active: nitro.active, best: combo.best, mult: combo.mult });
 window.Cargame.getCombo = () => ({ mult: combo.mult, chain: combo.chain, best: combo.best, timer: combo.timer });
 window.Cargame.getCam = () => ({ x: cam.x, y: cam.y, zoom: cam.zoom, angle: cam.angle });
@@ -394,8 +398,12 @@ function resetWorld(full) {
   smoothedVx = 0;
   smoothedVy = 0;
   cam.x = spawnX;
-  cam.y = terrain.heightAt(spawnX) + CFG.CAMERA.Y_OFFSET;
-  cam.zoom = isSmallTouchViewport() ? 0.72 : (CFG.CAMERA.MAX_ZOOM || 0.84);
+  if (isSmallTouchViewport()) {
+    const vScale = (vSpec.id === 'monster') ? 1.25 : 1.0;
+    cam.zoom = 0.72 / vScale;
+  } else {
+    cam.zoom = CFG.CAMERA.MAX_ZOOM || 0.84;
+  }
   cam.angle = 0;
 
   Events.on(engine, 'collisionStart', onCollisions);
@@ -874,7 +882,11 @@ let smoothedVy = 0;
 
 function isSmallTouchViewport() {
   try {
-    return window.matchMedia('(any-pointer: coarse)').matches && Math.min(window.innerWidth || width, window.innerHeight || height) < 520;
+    return (
+      (window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches) ||
+      ('ontouchstart' in window) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)
+    ) && Math.min(window.innerWidth || width, window.innerHeight || height) < 520;
   } catch (e) {
     return false;
   }
@@ -928,7 +940,16 @@ function updateCamera(dt, alpha = 1) {
   if (typeof nitro !== 'undefined' && nitro && nitro.active) {
     tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.06);
   }
-  if (isSmallTouchViewport()) tz *= 0.86;
+
+  // Mobile version: apply zoomed-out framing and normalize larger vehicles
+  // so all cars match the spacious framing the user enjoyed on the climber:
+  if (isSmallTouchViewport()) {
+    tz *= 0.86;
+    const specId = (car.spec && car.spec.id) || 'climber';
+    const vehicleZoomScale = specId === 'monster' ? 1.25 : 1.0;
+    tz /= vehicleZoomScale;
+  }
+
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
 }
 

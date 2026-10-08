@@ -496,7 +496,7 @@ const Game = {
   best: 0,
   wallet: 0,
   upgrades: { engine: 0, tank: 0, suspension: 0 },
-  upgradeCosts: { engine: [15, 30, 50], tank: [12, 25, 40], suspension: [18, 32, 50] },
+  upgradeCosts: { engine: [35, 75, 140], tank: [30, 65, 120], suspension: [40, 80, 150] },
   unlockedVehicles: ['climber'],
   selectedVehicle: 'climber',
   inspectedVehicle: 'climber',
@@ -654,7 +654,11 @@ const Game = {
       this.selectedVehicle = vehicleId;
       this.saveProgress();
       this.renderGarage();
-      if (window.Cargame && typeof resetWorld === 'function') resetWorld(true);
+      if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
+        window.Cargame.resetWorld(true);
+      } else if (typeof resetWorld === 'function') {
+        resetWorld(true);
+      }
       Game.sound.click();
       this.toast(`SELECTED ${v.name.toUpperCase()}!`);
     } else {
@@ -665,7 +669,11 @@ const Game = {
         this.saveProgress();
         this.updateWallet();
         this.renderGarage();
-        if (window.Cargame && typeof resetWorld === 'function') resetWorld(true);
+        if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
+          window.Cargame.resetWorld(true);
+        } else if (typeof resetWorld === 'function') {
+          resetWorld(true);
+        }
         Game.sound.upgrade();
         this.toast(`UNLOCKED ${v.name.toUpperCase()}! 🏎️`);
       }
@@ -680,7 +688,11 @@ const Game = {
       this.selectedMonsterSkin = skinId;
       this.saveProgress();
       this.renderGarage();
-      if (window.Cargame && typeof resetWorld === 'function') resetWorld(true);
+      if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
+        window.Cargame.resetWorld(true);
+      } else if (typeof resetWorld === 'function') {
+        resetWorld(true);
+      }
       Game.sound.click();
       this.toast(`PAINT: ${skin.name.toUpperCase()}`);
     } else {
@@ -691,7 +703,11 @@ const Game = {
         this.saveProgress();
         this.updateWallet();
         this.renderGarage();
-        if (window.Cargame && typeof resetWorld === 'function') resetWorld(true);
+        if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
+          window.Cargame.resetWorld(true);
+        } else if (typeof resetWorld === 'function') {
+          resetWorld(true);
+        }
         Game.sound.upgrade();
         this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 🎨`);
       } else {
@@ -1044,6 +1060,8 @@ const Game = {
       nitroFill.style.width = nz.meter + '%';
       const nv = document.getElementById('nitro-value');
       if (nv) nv.textContent = Math.round(nz.meter);
+      const nvBar = document.getElementById('nitro-bar-text');
+      if (nvBar) nvBar.textContent = Math.round(nz.meter) + '%';
       const nw = document.querySelector('.nitro-wrap');
       if (nw) { nw.classList.toggle('depleted', nz.meter < 8); nw.classList.toggle('full', nz.meter >= 99.5); }
       const nb = document.querySelector('.nitro-bar');
