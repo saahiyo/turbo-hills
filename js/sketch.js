@@ -491,13 +491,20 @@ function collectPickup(other) {
   }
   const pos = other.position || (other.plugin && other.plugin.baseY ? { x: other.position.x, y: other.plugin.baseY } : { x: car ? car.x : 0, y: car ? car.y : 0 });
   if (other.label === 'coin') {
-    stats.coins += 1;
-  nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + ((CFG.NITRO && CFG.NITRO.COIN_REFILL) || 4));
-    stats.score += CFG.COLLECT.COIN_SCORE;
-    if (typeof Game !== 'undefined' && typeof Game.collectCoin === 'function') Game.collectCoin();
+    const biome = terrain && typeof terrain.biomeAt === 'function' ? terrain.biomeAt(pos.x) : null;
+    const mult = (biome && biome.coinMultiplier) || 1.0;
+    const coinGain = Math.max(1, Math.round(1 * mult));
+    stats.coins += coinGain;
+    nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + ((CFG.NITRO && CFG.NITRO.COIN_REFILL) || 4));
+    stats.score += Math.round(CFG.COLLECT.COIN_SCORE * mult);
+    if (typeof Game !== 'undefined' && typeof Game.collectCoin === 'function') {
+      for (let i = 0; i < coinGain; i++) Game.collectCoin();
+    }
     if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.coin === 'function') Game.sound.coin();
-    if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 8);
-    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('+' + stats.coins + ' COINS 🪙');
+    if (typeof spawnCoinBurst === 'function') spawnCoinBurst(pos.x, pos.y);
+    else if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 8);
+    const multLabel = mult > 1 ? ` (x${mult})` : '';
+    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast(`+${coinGain} COIN${coinGain > 1 ? 'S' : ''} 🪙${multLabel}`);
   } else {
     const previousFuel = stats.fuel;
     stats.fuel = Math.min(maxFuel(), stats.fuel + CFG.FUEL.CAN_AMOUNT);
@@ -530,9 +537,28 @@ function checkCollectibleCollisions() {
 
   for (const b of terrain.activeCollectibles()) {
     if (!b || !b.plugin || b.plugin.taken) continue;
-    const px = b.position.x;
-    const py = b.position.y;
+    let px = b.position.x;
+    let py = b.plugin.baseY != null ? b.plugin.baseY : b.position.y;
     const pr = (b.label === 'fuel' ? CFG.COLLECT.FUEL_R : CFG.COLLECT.COIN_R) + 6;
+
+    // Coin magnet attraction field (HCR feel: pulls nearby coins into car path)
+    if (b.label === 'coin') {
+      const magR = (CFG.COLLECT && CFG.COLLECT.MAGNET_RADIUS) || 95;
+      const magSpeed = (CFG.COLLECT && CFG.COLLECT.MAGNET_SPEED) || 5.5;
+      const dmx = carX - px;
+      const dmy = (carY - 10) - py;
+      const d2 = dmx * dmx + dmy * dmy;
+      if (d2 < magR * magR) {
+        const dist = Math.sqrt(d2);
+        if (dist > 1) {
+          const pull = (1 - dist / magR) * magSpeed;
+          px += (dmx / dist) * pull;
+          py += (dmy / dist) * pull;
+          if (b.plugin.baseY != null) b.plugin.baseY = py;
+          Matter.Body.setPosition(b, { x: px, y: py });
+        }
+      }
+    }
 
     // 1. Horizontal range rejection
     if (Math.abs(px - carX) > halfW + pr + 30) continue;
@@ -623,7 +649,10 @@ function readInput() {
   input.right = isDown(RIGHT_ARROW) || isDown(68) || isDown(100) || !!k['ArrowRight'] || !!k['KeyD'] || !!k['d'] || !!k['D'] || !!t.right;
 
   // Hill Climb Racing airborne controls: Gas pitches nose-up (lean back / backflip), Brake pitches nose-down (frontflip)
-  if (typeof car !== 'undefined' && car && typeof car.airborne === 'function' && car.airborne()) {
+  const isAir = (typeof car !== 'undefined' && car)
+    ? ((typeof car.hasGroundContact === 'function' && !car.hasGroundContact()) || (typeof car.airborne === 'function' && car.airborne()))
+    : false;
+  if (isAir) {
     if (input.gas) input.left = true;
     if (input.brake) input.right = true;
   }
@@ -711,8 +740,12 @@ function updateStunts(sdt) {
       const dev = Math.abs(Math.atan2(Math.sin(car.chassis.angle), Math.cos(car.chassis.angle)));
       const rG = typeof car.rearWheelGrounded === 'function' ? car.rearWheelGrounded() : car.isGrounded(car.wheelRear);
       const fG = typeof car.frontWheelGrounded === 'function' ? car.frontWheelGrounded() : car.isGrounded(car.wheelFront);
-      if (dev < 0.5 && rG && fG && Math.abs(landedAngle) < Math.PI * 0.75) {
-        awardStunt('CLEAN LANDING!', ST.CLEAN_LANDING_SCORE || 100, 1, '#00e676');
+      if (rG && fG && Math.abs(landedAngle) < Math.PI * 0.75) {
+        if (dev < (ST.PERFECT_LANDING_DEV || 0.15)) {
+          awardStunt('PERFECT LANDING!', ST.PERFECT_LANDING_SCORE || 350, ST.PERFECT_LANDING_COINS || 3, '#00e5ff');
+        } else if (dev < 0.5) {
+          awardStunt('CLEAN LANDING!', ST.CLEAN_LANDING_SCORE || 100, 1, '#00e676');
+        }
       }
     }
     // open the combo window after any real air
@@ -2157,15 +2190,16 @@ function drawCollectibles() {
   if (sheetReady) drawingContext.imageSmoothingEnabled = false;
   for (const b of terrain.activeCollectibles()) {
     const pl = b.plugin;
-    const bob = Math.sin(t * 3 + pl.phase) * 4;
-    const x = b.position.x, y = pl.baseY + bob;
+    const bob = Math.sin(t * 3.5 + pl.phase) * 5;
+    const x = b.position.x, y = (pl.baseY != null ? pl.baseY : b.position.y) + bob;
     if (sheetReady && (pl.type === 'coin' || pl.type === 'fuel')) {
       if (pl.type === 'coin') {
         // Two-frame spin: wide star-front <-> thin edge, like a flipping coin.
         const spin = (Math.sin(t * 5 + pl.phase) + 1) / 2; // 0..1
         const crop = spin > 0.28 ? PICKUP_ART.coinFront : PICKUP_ART.coinEdge;
-        const h = CFG.COLLECT.COIN_R * 2.9;
-        const w = h * (crop.w / crop.h);
+        const squish = 1 + Math.sin(t * 7 + pl.phase) * 0.07;
+        const h = CFG.COLLECT.COIN_R * 2.9 * squish;
+        const w = (CFG.COLLECT.COIN_R * 2.9 * (crop.w / crop.h)) / squish;
         drawingContext.drawImage(pickupsImg,
           crop.x, crop.y, crop.w, crop.h,
           x - w / 2, y - h / 2, w, h);
@@ -2243,6 +2277,15 @@ function spawnSparkles(x, y, n) {
     const a = random(TWO_PI);
     const sp = random(1, 4);
     writeParticle('spark', x, y, Math.cos(a) * sp, Math.sin(a) * sp - 1, 0.12, random(18, 34), random(3, 6));
+  }
+}
+
+function spawnCoinBurst(x, y) {
+  const count = reducedMotion ? 4 : 8;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * TWO_PI + (Math.random() - 0.5) * 0.5;
+    const sp = 2.0 + Math.random() * 3.5;
+    writeParticle('spark', x, y, Math.cos(a) * sp, -Math.abs(Math.sin(a) * sp) - 1.5, 0.15, random(20, 36), random(4, 7));
   }
 }
 

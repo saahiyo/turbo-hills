@@ -266,6 +266,8 @@ class Car {
     let driveTaper = 1;
     let traction = 1;
     this.driveState = 0;
+    this.driveForce.x = 0;
+    this.driveForce.y = 0;
 
     if (gas && groundedCount) {
       this.brakeHoldTimer = 0;
@@ -391,6 +393,15 @@ class Car {
     if (!groundedCount) {
       if (input.left) this.chassis.torque -= c.AIR_TORQUE;
       if (input.right) this.chassis.torque += c.AIR_TORQUE;
+      // Mid-air free wheel spinning (visual/audio HCR feel without ground propulsion):
+      if (gas) {
+        this.wheelRear.angularVelocity = clamp(this.wheelRear.angularVelocity + 0.35 * dt * 60, -2, 18);
+        this.wheelFront.angularVelocity = clamp(this.wheelFront.angularVelocity + 0.35 * dt * 60, -2, 18);
+        this.wheelSpin = Math.max(this.wheelSpin, this.throttle * 0.7);
+      } else if (brake) {
+        this.wheelRear.angularVelocity *= 0.88;
+        this.wheelFront.angularVelocity *= 0.88;
+      }
       if (!input.left && !input.right && c.AIR_LEVEL_ASSIST) {
         const slope = this.terrain.slopeAt(this.chassis.position.x, 18);
         const dv = Math.atan2(Math.sin(this.chassis.angle - slope), Math.cos(this.chassis.angle - slope));

@@ -1081,10 +1081,20 @@ const Game = {
       this.setText('fuel-eta', '--');
     } else if (rate > 0.05) {
       this.setText('fuel-drain', '-' + rate.toFixed(1) + '/s');
-      this.setText('fuel-eta', typeof d.fuelEta === 'number' && isFinite(d.fuelEta) ? '~' + Math.max(0, Math.round(d.fuelEta)) + 's left' : '--');
+      if (typeof d.fuelEta === 'number' && isFinite(d.fuelEta)) {
+        const sec = Math.max(0, Math.round(d.fuelEta));
+        if (d.speed && d.speed > 2) {
+          const meters = Math.round((d.speed / 3.6) * d.fuelEta);
+          this.setText('fuel-eta', `~${meters}m`);
+        } else {
+          this.setText('fuel-eta', `~${sec}s`);
+        }
+      } else {
+        this.setText('fuel-eta', '--');
+      }
     } else if (rate < -0.05) {
       this.setText('fuel-drain', '+' + (-rate).toFixed(1) + '/s');
-      this.setText('fuel-eta', 'refuelling');
+      this.setText('fuel-eta', 'refuel');
     } else {
       this.setText('fuel-drain', '0.0/s');
       this.setText('fuel-eta', 'stable');

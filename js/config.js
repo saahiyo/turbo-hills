@@ -30,6 +30,7 @@ const CFG = {
       {
         name: 'GREEN HILLS', start: 0,
         gravity: 1.30,
+        coinMultiplier: 1.0,
         skyTop: '#5b93c9', skyBottom: '#f4ead0',
         dirt: '#8a5a33', dirtDeep: '#4e3421', surface: '#3f9e4d', surfaceEdge: '#b5e61d', surfaceDeep: '#1d6b31',
         far: '#789c9a', near: '#4f8060',
@@ -37,6 +38,7 @@ const CFG = {
       {
         name: 'RED CANYON', start: 22000,
         gravity: 1.30,
+        coinMultiplier: 1.25,
         skyTop: '#dc8550', skyBottom: '#f6d6a2',
         dirt: '#87513a', dirtDeep: '#5d392e', surface: '#c77a45', surfaceEdge: '#f2b867', surfaceDeep: '#93491f',
         far: '#c99873', near: '#9e704d',
@@ -44,6 +46,7 @@ const CFG = {
       {
         name: 'ALPINE PASS', start: 50000,
         gravity: 1.15,
+        coinMultiplier: 1.5,
         skyTop: '#49678f', skyBottom: '#c7e3ef',
         dirt: '#566879', dirtDeep: '#3a4958', surface: '#859eaa', surfaceEdge: '#b7d9e3', surfaceDeep: '#4d6572',
         far: '#8097ad', near: '#617988',
@@ -51,6 +54,7 @@ const CFG = {
       {
         name: 'MOON VALLEY', start: 80000,
         gravity: 0.46,
+        coinMultiplier: 1.95,
         skyTop: '#060814', skyBottom: '#181b2d',
         dirt: '#3a3d4d', dirtDeep: '#232533', surface: '#83889b', surfaceEdge: '#c0c5d6', surfaceDeep: '#52576b',
         far: '#222538', near: '#32364c',
@@ -328,6 +332,9 @@ const CFG = {
     STOPPIE_SCORE: 250,
     CLEAN_LANDING_SCORE: 100, // both wheels, upright, hard-enough air
     CLEAN_LANDING_MIN_AIR: 0.7,
+    PERFECT_LANDING_SCORE: 350,
+    PERFECT_LANDING_COINS: 3,
+    PERFECT_LANDING_DEV: 0.15, // rad (~8.5 deg) from flat ground
     COMBO_WINDOW: 2.2,  // seconds after landing during which next air keeps combo alive
     COMBO_STEP: 0.5,    // +0.5x per chained air (2nd air = 1.5x, 3rd = 2x, ...)
     COMBO_MAX: 4.0,
@@ -357,6 +364,8 @@ const CFG = {
     COIN_R: 13,
     FUEL_R: 15,
     COIN_SCORE: 10,
+    MAGNET_RADIUS: 95,
+    MAGNET_SPEED: 5.5,
   },
   SCORE: {
     DIST_DIV: 1,

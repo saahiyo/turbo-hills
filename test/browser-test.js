@@ -81,6 +81,11 @@ function check(name, condition, detail) {
         const fuel = { label: 'fuel', plugin: {}, position: { x: 1, y: 2 } };
         onCollisions({ pairs: [{ bodyA: chassis, bodyB: fuel }] });
       },
+      collideCoin(x = 1) {
+        const chassis = { label: 'chassis' };
+        const coin = { label: 'coin', plugin: {}, position: { x, y: 2 } };
+        onCollisions({ pairs: [{ bodyA: chassis, bodyB: coin }] });
+      },
       clearInput() {
         window.Cargame.clearInput();
         return { touch: { ...window.Cargame.touch }, input: { ...input } };
@@ -212,6 +217,34 @@ function check(name, condition, detail) {
   };
   for (let i = 0; i < 60; i++) api.stepStunts(stoppieCar, 1 / 60);
   check('sustained stoppie triggers STOPPIE stunt', toasts.some(t => t.includes('STOPPIE')), toasts.find(t => t.includes('STOPPIE')));
+
+  toasts.length = 0;
+  const perfectCar = {
+    dead: false,
+    x: 200, y: 100,
+    chassis: { angle: 0.05, velocity: { x: 5, y: 0 } },
+    airborne() { return true; },
+    rearWheelGrounded() { return false; },
+    frontWheelGrounded() { return false; },
+    speedKmh() { return 25; }
+  };
+  for (let i = 0; i < 50; i++) api.stepStunts(perfectCar, 1 / 60);
+  perfectCar.airborne = () => false;
+  perfectCar.rearWheelGrounded = () => true;
+  perfectCar.frontWheelGrounded = () => true;
+  api.stepStunts(perfectCar, 1 / 60);
+  check('flat landing triggers PERFECT LANDING stunt', toasts.some(t => t.includes('PERFECT LANDING')), toasts.find(t => t.includes('PERFECT LANDING')));
+
+  toasts.length = 0;
+  api.setTerrain({
+    removeCollectible() {},
+    biomeAt(x) {
+      if (x >= 80000) return { name: 'MOON VALLEY', coinMultiplier: 1.95 };
+      return { name: 'GREEN HILLS', coinMultiplier: 1.0 };
+    }
+  });
+  api.collideCoin(85000);
+  check('Moon Valley coin collection awards 1.95x multiplier', toasts.some(t => t.includes('x1.95')), toasts.find(t => t.includes('x1.95')));
 }
 
 {

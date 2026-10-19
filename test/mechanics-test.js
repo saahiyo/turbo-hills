@@ -85,4 +85,18 @@ function world() {
   failures += !check('sustained inversion still wrecks', result === 'crash' && car.dead, `result=${result}`);
 }
 
+// In mid-air, gas must NOT apply forward propulsion force to the chassis
+{
+  const { engine, terrain, car } = world();
+  const airY = terrain.heightAt(140) - 300;
+  Matter.Body.setPosition(car.chassis, { x: 140, y: airY });
+  Matter.Body.setPosition(car.wheelRear, { x: 140 - 38, y: airY + 30 });
+  Matter.Body.setPosition(car.wheelFront, { x: 140 + 38, y: airY + 30 });
+  Matter.Engine.update(engine, STEP);
+  car.updateTelemetry(STEP / 1000);
+  car.applyControls({ gas: true, brake: false, left: false, right: false, fuel: 100 });
+  const noForwardForceInAir = Math.abs(car.driveForce.x) < 1e-12 && Math.abs(car.driveForce.y) < 1e-12;
+  failures += !check('airborne gas applies zero linear drive force', noForwardForceInAir, `fx=${car.driveForce.x} fy=${car.driveForce.y}`);
+}
+
 process.exit(failures ? 1 : 0);
