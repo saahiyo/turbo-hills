@@ -243,8 +243,14 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   });
 }
 
+function getOptimalPixelDensity() {
+  const isMobile = (typeof Game !== 'undefined' && Game.shouldShowTouch && Game.shouldShowTouch()) ||
+                   window.matchMedia('(max-width: 960px), (max-height: 540px), (pointer: coarse)').matches;
+  return isMobile ? 1 : Math.min(1.5, displayDensity());
+}
+
 function setup() {
-  pixelDensity(Math.min(2, displayDensity()));
+  pixelDensity(getOptimalPixelDensity());
   const cnv = createCanvas(windowWidth, windowHeight);
   cnv.parent('app');
   carSprites = document.getElementById('car-sprites-source');
@@ -318,7 +324,7 @@ function setup() {
   } catch (e) {}
   const suspendForFocusLoss = () => {
     window.Cargame.clearInput();
-    if (Game.state === 'playing' || Game.state === 'crashing') Game.setScreen('pause');
+    if (Game.state === 'playing') Game.setScreen('pause');
   };
   window.addEventListener('blur', suspendForFocusLoss);
   document.addEventListener('visibilitychange', () => {
@@ -327,7 +333,7 @@ function setup() {
   try {
     const portraitMobile = window.matchMedia('(orientation: portrait) and (max-width: 860px)');
     const updateRotatePrompt = () => {
-      if (portraitMobile.matches && (Game.state === 'playing' || Game.state === 'crashing')) Game.setScreen('pause');
+      if (portraitMobile.matches && Game.state === 'playing') Game.setScreen('pause');
     };
     if (portraitMobile.addEventListener) portraitMobile.addEventListener('change', updateRotatePrompt);
     else if (portraitMobile.addListener) portraitMobile.addListener(updateRotatePrompt);
@@ -450,9 +456,8 @@ function resetWorld(full) {
   smoothedVx = 0;
   smoothedVy = 0;
   cam.x = spawnX;
-  const specId = (vSpec && vSpec.id) || 'climber';
-  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.15 : (specId === 'buggy' ? 1.10 : 1.08));
-  cam.zoom = (CFG.CAMERA.MAX_ZOOM || 0.88) * framingRatio;
+  cam.y = car.y + cameraYOffset(vSpec);
+  cam.zoom = (CFG.CAMERA.MAX_ZOOM || 0.88) * viewportScale();
   cam.angle = 0;
 
   Events.on(engine, 'collisionStart', onCollisions);
@@ -929,6 +934,24 @@ function gameOver(reason) {
 let smoothedVx = 0;
 let smoothedVy = 0;
 
+/**
+ * Viewport-aware scale factor so that the game world shows a consistent
+ * field-of-view regardless of screen size.  Based on screen HEIGHT only
+ * (wider screens just see more terrain ahead, which is fine).
+ *
+ * A square-root curve gently compensates for smaller screens:
+ *   720px (ref)  → 1.00  (no change)
+ *   600px tablet → 0.91
+ *   360px phone  → 0.71  (car stays visible, terrain view widens)
+ *
+ * Clamped to [0.65, 1.0] so tiny screens never over-shrink.
+ */
+function viewportScale() {
+  const REF_H = 720;
+  const h = window.innerHeight || height;
+  return clamp(Math.sqrt(h / REF_H), 0.65, 1.0);
+}
+
 function isSmallTouchViewport() {
   try {
     return (
@@ -939,6 +962,14 @@ function isSmallTouchViewport() {
   } catch (e) {
     return false;
   }
+}
+
+// Same camera for every vehicle: the zoom is vehicle-independent, and the vertical
+// offset follows the tyre bottoms so the ground sits at the same screen height
+// whether the rig has 19px wheels or the monster's 30px ones.
+function cameraYOffset(spec) {
+  const reach = spec && spec.WHEEL_Y != null && spec.WHEEL_R != null ? spec.WHEEL_Y + spec.WHEEL_R : null;
+  return reach == null ? CFG.CAMERA.Y_OFFSET : reach + CFG.CAMERA.GROUND_MARGIN;
 }
 
 function updateCamera(dt, alpha = 1) {
@@ -963,7 +994,7 @@ function updateCamera(dt, alpha = 1) {
   const lookTime = 0.24;
   const look = clamp(smoothedVx * lookTime * 60 * CFG.CAMERA.LOOKAHEAD, -60, 120);
   const targetX = pose.x + look;
-  const targetY = pose.y + CFG.CAMERA.Y_OFFSET + airLead;
+  const targetY = pose.y + cameraYOffset(car.spec) + airLead;
 
   // Stable exponential camera follow (rock-solid tracking without abrupt threshold switches)
   const followRateX = 1 - Math.pow(1 - CFG.CAMERA.FOLLOW_X, f);
@@ -982,18 +1013,15 @@ function updateCamera(dt, alpha = 1) {
 
   // Dynamic Speed FOV & Nitro Boost Surge Zoom
   const spd = Math.abs(smoothedVx);
-  const topSpeed = (car.spec && car.spec.TOP_SPEED) || CFG.CAR.TOP_SPEED;
+  const topSpeed = CFG.CAMERA.REF_TOP_SPEED || 17;
   const minZoom = (CFG.CAMERA.MIN_ZOOM || 0.78) + (reducedMotion ? 0.04 : 0);
   let tz = map(spd, topSpeed * 0.40, topSpeed, CFG.CAMERA.MAX_ZOOM || 0.88, minZoom, true);
   tz *= 1 - Math.max(rise, descent * 0.3) * (CFG.CAMERA.AIR_ZOOM_OUT || 0.04);
   if (typeof nitro !== 'undefined' && nitro && nitro.active) {
     tz *= 1 - (CFG.CAMERA.BOOST_ZOOM_OUT || 0.04);
   }
-
-  // Frame all vehicles consistently with the Monster Truck scale & closeness
-  const specId = (car.spec && car.spec.id) || 'climber';
-  const framingRatio = specId === 'monster' ? 1.0 : (specId === 'moto' ? 1.15 : (specId === 'buggy' ? 1.10 : 1.08));
-  tz *= framingRatio;
+  // Scale zoom by viewport size so mobile landscape sees the same world area as desktop
+  tz *= viewportScale();
 
   cam.zoom = lerp(cam.zoom, tz, clamp(1 - Math.pow(0.96, f), 0, 1));
 }
@@ -1012,33 +1040,24 @@ function updateGarageShowcaseCanvas() {
   const W = canvas.width;
   const H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.imageSmoothingEnabled = false;
 
-  // Gentle idle bounce
+  // Gentle idle suspension breathing bounce
   const t = (typeof millis === 'function' ? millis() : Date.now()) / 1000;
-  const bounce = Math.sin(t * 2.0) * 3;
+  const bounce = Math.sin(t * 2.4) * 2.5;
   const cx = W / 2;
-  const cy = H / 2 + 10 + bounce;
-
-  // Ground shadow
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, H - 20, 80, 8, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.fill();
-  ctx.restore();
 
   // Draw vehicle using unified mechanism
   const art = getVehicleArt(spec);
   if (art) {
-    _drawGarageVehicle(ctx, spec, cx, cy, art);
+    _drawGarageVehicle(ctx, spec, cx, H, bounce, art);
   } else {
-    _drawGarageVector(ctx, spec, cx, cy);
+    _drawGarageVector(ctx, spec, cx, H, bounce);
   }
 }
 
-function _drawGarageVehicle(ctx, spec, cx, cy, art) {
-  const targetW = (spec.WIDTH || 104) * 1.8;
+function _drawGarageVehicle(ctx, spec, cx, H, bounce, art) {
+  // Prominent showcase scale (~250-270px wide)
+  const targetW = (spec.WIDTH || 104) * 2.45;
   const drawScale = targetW / art.body.w;
   const inGameScale = (spec.WHEEL_X * 2) / (art.frontX - art.rearX);
   const garageZoom = drawScale / inGameScale;
@@ -1047,12 +1066,31 @@ function _drawGarageVehicle(ctx, spec, cx, cy, art) {
   const bodyH = art.body.h * drawScale;
   const wheelD = (spec.WHEEL_R || 20) * 2 * (spec.WHEEL_DRAW_SCALE || 1) * garageZoom;
 
+  // Anchor wheels directly onto turntable line (H - 24)
+  const groundY = H - 24;
+  const wheelBottomRelative = (art.axleY - art.body.y) * drawScale + wheelD / 2;
+  const bodyY = groundY - wheelBottomRelative + bounce;
   const bodyX = cx - bodyW / 2;
-  const bodyY = cy - bodyH / 2 - wheelD * 0.25;
 
   const rearWheelX = bodyX + (art.rearX - art.body.x) * drawScale;
   const frontWheelX = bodyX + (art.frontX - art.body.x) * drawScale;
   const wheelY = bodyY + (art.axleY - art.body.y) * drawScale;
+
+  // Ground shadow right under tires (contracts/expands with bounce)
+  ctx.save();
+  const shadowSpread = Math.max(0.7, 1 - (bounce / 12));
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY + 4, targetW * 0.44 * shadowSpread, 7 * shadowSpread, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.fill();
+
+  // Spot shadow under each wheel
+  ctx.beginPath();
+  ctx.ellipse(rearWheelX, groundY + 3, wheelD * 0.48 * shadowSpread, 4.5 * shadowSpread, 0, 0, Math.PI * 2);
+  ctx.ellipse(frontWheelX, groundY + 3, wheelD * 0.48 * shadowSpread, 4.5 * shadowSpread, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+  ctx.fill();
+  ctx.restore();
 
   const oldSmoothing = ctx.imageSmoothingEnabled;
   const oldQuality = ctx.imageSmoothingQuality;
@@ -1076,18 +1114,29 @@ function _drawGarageVehicle(ctx, spec, cx, cy, art) {
   ctx.imageSmoothingQuality = oldQuality;
 }
 
-function _drawGarageVector(ctx, spec, cx, cy) {
+function _drawGarageVector(ctx, spec, cx, canvasH, bounce) {
+  const scale = 2.4;
+  const wheelR = spec.WHEEL_R || 14;
+  const wheelY = (spec.WHEEL_Y || 31) - 10;
+  const groundY = canvasH - 24;
+  const cy = groundY - (wheelY + wheelR) * scale + bounce;
+
+  // Ground shadow
+  ctx.save();
+  const shadowSpread = Math.max(0.7, 1 - (bounce / 12));
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY + 4, (spec.WIDTH || 80) * 1.1 * shadowSpread, 7 * shadowSpread, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.fill();
+  ctx.restore();
+
   ctx.save();
   ctx.translate(cx, cy);
-
-  const scale = 1.8;
   ctx.scale(scale, scale);
 
   const W = spec.WIDTH || 80;
   const H = spec.HEIGHT || 24;
-  const wheelR = spec.WHEEL_R || 14;
   const wheelX = spec.WHEEL_X || 38;
-  const wheelY = (spec.WHEEL_Y || 31) - 10;
 
   if (spec.id === 'buggy') {
     // Body
@@ -2266,15 +2315,15 @@ function drawParticles() {
       const rr = Math.round(255 * (1 - k) + 0 * k);
       const gg = Math.round(214 * (1 - k) + 229 * k);
       const bb = Math.round(0 * (1 - k) + 255 * k);
-      drawingContext.save();
-      drawingContext.globalAlpha = Math.min(1, k * 1.4);
-      drawingContext.shadowColor = '#00e5ff';
-      drawingContext.shadowBlur = 16;
+      const sz = p.size * k + 2.5;
+      // High-performance hardware-accelerated radial glow (no costly shadowBlur software penalty)
+      noStroke();
+      fill(0, 229, 255, 60 * k);
+      circle(p.x, p.y, sz * 2.2);
       fill(rr, gg, bb, 235 * k);
-      circle(p.x, p.y, p.size * k + 2.5);
-      fill(255, 255, 255, 200 * k);
-      circle(p.x, p.y, (p.size * k + 2.5) * 0.45);
-      drawingContext.restore();
+      circle(p.x, p.y, sz);
+      fill(255, 255, 255, 220 * k);
+      circle(p.x, p.y, sz * 0.45);
     } else if (p.type === 'leaf') {
       fill(p.size > 4 ? color(221, 156, 56, 210 * k) : color(126, 169, 65, 210 * k));
       ellipse(p.x, p.y, p.size, p.size * 0.55);
@@ -2436,7 +2485,7 @@ function keyPressed() {
 }
 
 function windowResized() {
-  pixelDensity(Math.min(2, displayDensity()));
+  pixelDensity(getOptimalPixelDensity());
   resizeCanvas(windowWidth, windowHeight);
   vignetteGradient = null;
   refreshVignette();
@@ -2794,7 +2843,7 @@ function drawCar(alpha = 1) {
     line(-16, 4, -spec.WHEEL_X, 0);
 
   } else {
-    // ---- Turbo Climber (Classic 4x4) ----
+    // ---- Trail Jeep (Classic 4x4) ----
     stroke(30, 26, 40);
     strokeWeight(2.5);
     fill(255, 145, 0);

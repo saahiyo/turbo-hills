@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Turbo Hills — 2D Car Game</title>
-  <link rel="stylesheet" href="css/style.css?v=20261007-10">
+  <link rel="stylesheet" href="css/style.css?v=20261011-1">
 </head>
 <body>
   <img id="car-sprites-source" src="assets/jeep.png" alt="" aria-hidden="true" hidden>
@@ -229,10 +229,26 @@
                   <span id="showcase-class-badge" class="vehicle-class-badge">4x4 ALL-TERRAIN</span>
                 </div>
                 <p id="showcase-vehicle-desc" class="showcase-desc">Classic olive-green 4x4 trail rig with reliable climbing traction</p>
+                
+                <!-- Paint Swatches Studio directly on Hero Showcase Stage -->
+                <div class="monster-skins-row" id="monster-skins-selector">
+                  <span class="skins-label">PAINT JOB:</span>
+                  <div class="skins-swatches" id="monster-skins-swatches"></div>
+                </div>
+
                 <div class="showcase-stat-bars" id="showcase-stat-bars">
-                  <div class="stat-bar-row" aria-label="Speed"><span class="stat-tag">SPD</span><div class="bar-track"><div class="bar-fill" id="showcase-spd-fill" style="width:70%"></div></div><output id="showcase-spd-val">70</output></div>
-                  <div class="stat-bar-row" aria-label="Power"><span class="stat-tag">PWR</span><div class="bar-track"><div class="bar-fill" id="showcase-pwr-fill" style="width:75%"></div></div><output id="showcase-pwr-val">75</output></div>
-                  <div class="stat-bar-row" aria-label="Agility"><span class="stat-tag">AGL</span><div class="bar-track"><div class="bar-fill" id="showcase-agl-fill" style="width:75%"></div></div><output id="showcase-agl-val">75</output></div>
+                  <div class="stat-bar-row" aria-label="Speed">
+                    <div class="stat-row-top"><span class="stat-tag">⚡ SPEED</span><output id="showcase-spd-val">70</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-spd-fill" style="width:70%"></div></div>
+                  </div>
+                  <div class="stat-bar-row" aria-label="Power">
+                    <div class="stat-row-top"><span class="stat-tag">🔥 POWER</span><output id="showcase-pwr-val">75</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-pwr-fill" style="width:75%"></div></div>
+                  </div>
+                  <div class="stat-bar-row" aria-label="Agility">
+                    <div class="stat-row-top"><span class="stat-tag">🌀 AGILITY</span><output id="showcase-agl-val">75</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-agl-fill" style="width:75%"></div></div>
+                  </div>
                 </div>
               </div>
               <div class="showcase-action">
@@ -245,7 +261,7 @@
           <div class="garage-content-panel">
             <!-- Garage Navigation Tabs -->
             <div class="garage-tabs">
-              <button id="tab-vehicles" class="tab-btn active" type="button">🚗 VEHICLES & SKINS</button>
+              <button id="tab-vehicles" class="tab-btn active" type="button">🚗 FLEET ROSTER</button>
               <button id="tab-upgrades" class="tab-btn" type="button">⚙️ WORKSHOP UPGRADES</button>
             </div>
 
@@ -280,10 +296,6 @@
                      <div class="stat-bar-row" aria-label="Speed 65"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
                      <div class="stat-bar-row" aria-label="Power 95"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
                      <div class="stat-bar-row" aria-label="Agility 85"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
-                  </div>
-                  <div class="monster-skins-row" id="monster-skins-selector">
-                    <span class="skins-label">PAINT:</span>
-                    <div class="skins-swatches" id="monster-skins-swatches"></div>
                   </div>
                 </div>
                 <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 250 🪙</button>
@@ -384,15 +396,15 @@
     </div>
   </div>
 
-  <!-- Libraries -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.20.0/matter.min.js"></script>
+  <!-- Libraries (bundled offline for mobile & APK) -->
+  <script src="js/lib/p5.min.js"></script>
+  <script src="js/lib/matter.min.js"></script>
   <!-- Game -->
-  <script src="js/config.js?v=20261007-2"></script>
+  <script src="js/config.js?v=20261011-4"></script>
   <script src="js/audio-data.js?v=20261007-4"></script>
-  <script src="js/terrain.js?v=20261007-3"></script>
-  <script src="js/car.js?v=20261007-2"></script>
-  <script src="js/game.js?v=20261007-5"></script>
-  <script src="js/sketch.js?v=20261007-8"></script>
+  <script src="js/terrain.js?v=20261011-1"></script>
+  <script src="js/car.js?v=20261011-2"></script>
+  <script src="js/game.js?v=20261011-1"></script>
+  <script src="js/sketch.js?v=20261011-4"></script>
 </body>
 </html>

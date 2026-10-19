@@ -49,10 +49,10 @@ Phone-sized touch layouts get on-screen buttons automatically; larger screens us
 
 ## Vehicles & Custom Paint Jobs
 
-- 🚙 **Turbo Climber (Default - Free)**: Balanced 4x4 with reliable climbing traction.
-- 🛻 **Monster Crusher (150 🪙)**: Giant 24px bouncy tires, massive hill climb torque, and long-travel suspension. Includes **9 selectable pixel-art paint skins** (Blaze Orange, Crimson Fury, Lightning Blue, Venom Green, Golden Tiger, Shadow Stealth, Arctic Phantom, Purple Nitro, and Cyber Cyan)!
-- 🏎️ **Dune Buggy (300 🪙)**: Lightweight speed racer with high air agility and downforce spoiler.
-- 🏍️ **Motocross Pro (450 🪙)**: Ultra-agile 2-wheeler designed for insane air flips and stunts.
+- 🚙 **Trail Jeep (Default - Free)**: Balanced 4x4 with reliable climbing traction.
+- 🛻 **Monster Crusher (250 🪙)**: Giant 30px bouncy tires, massive hill climb torque, and long-travel suspension. Includes **9 selectable pixel-art paint skins** (Blaze Orange, Crimson Fury, Lightning Blue, Venom Green, Golden Tiger, Shadow Stealth, Arctic Phantom, Purple Nitro, and Cyber Cyan)!
+- 🏎️ **Dune Buggy (500 🪙)**: Lightweight speed racer with high air agility and downforce spoiler.
+- 🏍️ **Motocross Pro (750 🪙)**: Ultra-agile 2-wheeler designed for insane air flips and stunts.
 
 ## Project layout
 

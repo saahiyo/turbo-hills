@@ -1,5 +1,3 @@
-const M = Matter;
-
 class Terrain {
   constructor(engine, world, seed) {
     this.engine = engine;
@@ -100,6 +98,18 @@ class Terrain {
 
   slopeAt(x, sample = 8) {
     return Math.atan2(this.heightAt(x + sample) - this.heightAt(x - sample), sample * 2);
+  }
+
+  // Ground height as the physics actually sees it: the collision bodies are
+  // straight chords between points SPACING px apart, so interpolate linearly
+  // between them instead of using the smooth analytic heightAt().
+  surfaceAt(x) {
+    const S = this.S;
+    const i = Math.floor(x / S);
+    const t = (x - i * S) / S;
+    const y1 = this.heightAt(i * S);
+    const y2 = this.heightAt((i + 1) * S);
+    return y1 + (y2 - y1) * t;
   }
 
   curvatureAt(x, sample = 12) {

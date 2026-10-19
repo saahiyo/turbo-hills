@@ -60,6 +60,8 @@ html, body {
 
 #app canvas {
   display: block;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .hidden {
@@ -743,9 +745,13 @@ kbd {
   margin-top: 8px;
 }
 
-/* ---------------- 16-BIT GARAGE & WORKSHOP (MODAL ON BIG SCREENS, FULL ON MOBILE) ---------------- */
+/* ============================================================
+ * AUTHENTIC 2D ARCADE GARAGE & HEAVY TUNING WORKSHOP
+ * Physical 3D-beveled buttons, hydraulic lift stage, hazard
+ * striping, industrial stamped steel & tactile LED pip meters.
+ * ============================================================ */
 
-/* Garage Modal Backdrop Overlay (Big screens / Laptop) */
+/* Garage Modal Backdrop */
 .garage-screen {
   position: fixed;
   inset: 0;
@@ -753,72 +759,68 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(16px, 3vh, 32px) clamp(16px, 3vw, 40px);
-  background: rgba(6, 8, 14, 0.84);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  padding: clamp(10px, 2.5vh, 28px) clamp(10px, 2.5vw, 32px);
+  background: rgba(4, 6, 11, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   overflow: hidden;
-  animation: overlay-fade 0.2s steps(4) ease-out;
-  cursor: pointer; /* Indicates clicking backdrop will close */
+  animation: overlay-fade 0.18s ease-out;
+  cursor: default;
 }
 
-/* Garage Modal Cabinet Container (Big screens / Laptop) */
+/* Heavy Workshop Cabinet / Hangar Frame */
 .garage-container {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 860px;
-  max-height: min(90vh, 800px);
+  max-width: 920px;
+  max-height: min(92vh, 760px);
   height: auto;
   position: relative;
-  background: radial-gradient(ellipse at 50% 15%, #20273f 0%, #131726 65%, #0b0d17 100%);
-  border: 4px solid var(--ink);
-  border-radius: 10px;
+  background: 
+    radial-gradient(circle at 50% 12%, rgba(255, 180, 0, 0.08) 0%, transparent 60%),
+    linear-gradient(180deg, #181c28 0%, #10131c 50%, #0a0c14 100%);
+  border: 4px solid #000000;
+  border-radius: 12px;
   box-shadow: 
-    0 0 0 3px var(--arcade-gold),
-    0 12px 0 var(--ink),
-    0 24px 60px rgba(0, 0, 0, 0.85),
+    0 0 0 3px #ffcc00,
+    0 10px 0 #000000,
+    0 24px 60px rgba(0, 0, 0, 0.95),
     inset 0 2px 0 rgba(255, 255, 255, 0.18);
-  animation: panel-drop 0.25s steps(4) ease-out;
   overflow-y: auto;
   overflow-x: hidden;
-  cursor: default; /* Inside modal cursor is default */
   scrollbar-width: thin;
-  scrollbar-color: var(--arcade-gold) #11131c;
-  padding-bottom: 20px;
+  scrollbar-color: #ffcc00 #0d0f17;
+  padding-bottom: 14px;
 }
 
 .garage-container::-webkit-scrollbar {
-  width: 8px;
+  width: 7px;
 }
 .garage-container::-webkit-scrollbar-track {
-  background: #0d0f17;
-  border-radius: 4px;
+  background: #090b12;
 }
 .garage-container::-webkit-scrollbar-thumb {
-  background: #37415e;
-  border: 1px solid var(--ink);
+  background: #ffcc00;
+  border: 1px solid #000;
   border-radius: 4px;
 }
-.garage-container::-webkit-scrollbar-thumb:hover {
-  background: var(--arcade-gold);
-}
 
-/* ---- Garage Top Bar ---- */
+/* ---- Garage Top Header Bar (Stamped Steel Beam) ---- */
 .garage-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px;
-  background: #171b2b;
-  border-bottom: 4px solid var(--ink);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  padding: 10px 18px;
+  background: linear-gradient(180deg, #252b3d 0%, #171c29 100%);
+  border-bottom: 4px solid #000000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 10;
-  border-radius: 6px 6px 0 0;
+  border-radius: 8px 8px 0 0;
 }
 
 .garage-brand {
@@ -829,17 +831,18 @@ kbd {
 
 .garage-badge {
   font-family: var(--font-pixel);
-  font-size: 7px;
+  font-size: 7.5px;
   letter-spacing: 1.5px;
-  color: var(--arcade-cyan);
-  text-shadow: 1px 1px 0 var(--ink);
+  color: #ffcc00;
+  text-shadow: 1px 1px 0 #000;
+  font-weight: 700;
 }
 
 .garage-topbar h2 {
   font-family: var(--font-pixel);
-  font-size: 18px;
-  color: var(--arcade-gold);
-  text-shadow: 2px 2px 0 var(--ink), 4px 4px 0 var(--arcade-orange);
+  font-size: 16px;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #000;
   margin: 0;
   letter-spacing: 1px;
 }
@@ -850,35 +853,37 @@ kbd {
   gap: 10px;
 }
 
+/* Stamped Coin Safe Pill */
 .wallet-badge {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  background: #11131c;
-  border: 3px solid var(--ink);
-  border-left: 5px solid var(--arcade-gold);
-  border-radius: 4px;
-  box-shadow: 0 3px 0 var(--ink);
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #131722 0%, #0a0c13 100%);
+  border: 3px solid #000000;
+  border-left: 5px solid #ffcc00;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 #000000, inset 0 1px 0 rgba(255, 255, 255, 0.12);
   font-family: var(--font-pixel);
   font-size: 9px;
-  color: var(--text-dim);
+  color: #9aa4bf;
 }
 
 .wallet-badge .wallet-icon {
   font-size: 18px;
-  animation: retro-coin-bob 1.5s steps(4) infinite;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,0.8));
 }
 
 .wallet-badge strong {
   font-size: 16px;
-  color: var(--arcade-gold);
-  text-shadow: 1px 1px 0 var(--ink);
+  color: #ffcc00;
+  text-shadow: 1px 1px 0 #000;
 }
 
 .wallet-badge small {
   font-size: 7px;
   letter-spacing: 1px;
+  color: #cbd5e1;
 }
 
 .garage-top-actions {
@@ -887,52 +892,101 @@ kbd {
   gap: 8px;
 }
 
+/* Chunky Beveled Header Buttons */
+.garage-btn-nav,
+.garage-top-actions .btn.ghost,
+.garage-top-actions .btn-sm {
+  background: linear-gradient(180deg, #37415e 0%, #1f2639 100%) !important;
+  color: #e2e8f0 !important;
+  border: 3px solid #000000 !important;
+  border-radius: 6px !important;
+  padding: 8px 14px !important;
+  font-family: var(--font-pixel) !important;
+  font-size: 9.5px !important;
+  box-shadow: 0 4px 0 #000000, inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  cursor: pointer;
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2);
+}
+
+.garage-btn-nav:hover,
+.garage-top-actions .btn.ghost:hover {
+  background: linear-gradient(180deg, #445173 0%, #29324b 100%) !important;
+  color: #ffffff !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #000000 !important;
+}
+
+.garage-btn-nav:active,
+.garage-top-actions .btn.ghost:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #000000 !important;
+}
+
+/* Massive Glowing Juicy DRIVE Button */
+.garage-btn-drive,
+.garage-top-actions .btn.primary {
+  background: linear-gradient(180deg, #00e676 0%, #00a844 100%) !important;
+  color: #00290e !important;
+  border: 3px solid #000000 !important;
+  border-radius: 6px !important;
+  padding: 8px 18px !important;
+  font-family: var(--font-pixel) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: 0 4px 0 #005a22, 0 6px 16px rgba(0, 230, 118, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
+  cursor: pointer;
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2);
+}
+
+.garage-btn-drive:hover,
+.garage-top-actions .btn.primary:hover {
+  background: linear-gradient(180deg, #26ff91 0%, #00c250 100%) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #005a22, 0 8px 20px rgba(0, 230, 118, 0.6) !important;
+}
+
+.garage-btn-drive:active,
+.garage-top-actions .btn.primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #005a22 !important;
+}
+
 .garage-close-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  margin: 0;
+  width: 34px;
+  height: 34px;
   font-family: var(--font-pixel);
-  font-size: 13px;
-  color: #cdd6f4;
-  background: linear-gradient(180deg, #37415e 0%, #20273d 100%);
-  border: 3px solid var(--ink);
+  font-size: 12px;
+  color: #e2e8f0;
+  background: linear-gradient(180deg, #37415e 0%, #1c2234 100%);
+  border: 3px solid #000000;
   border-radius: 6px;
   cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  transition: transform 0.08s steps(2), box-shadow 0.08s steps(2), background 0.1s, color 0.1s;
-  flex-shrink: 0;
+  box-shadow: 0 4px 0 #000000, inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2);
 }
 
 .garage-close-btn:hover {
   background: linear-gradient(180deg, #e63946 0%, #a01a24 100%);
   color: #ffffff;
   transform: translateY(-2px);
-  box-shadow: 0 6px 0 var(--ink);
+  box-shadow: 0 6px 0 #000000;
 }
 
 .garage-close-btn:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 1px 0 #000000;
 }
 
-.btn-sm {
-  padding: 10px 16px !important;
-  font-size: 10px !important;
-  width: auto !important;
-  margin: 0 !important;
-  min-width: 90px;
-}
-
-/* ---- Showcase Stage (Turntable) ---- */
+/* ---- Garage Main Split Body ---- */
 .garage-body {
   display: grid;
-  grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 1fr);
-  gap: 18px;
-  padding: 16px 20px;
+  grid-template-columns: minmax(360px, 1.25fr) minmax(320px, 1fr);
+  gap: 16px;
+  padding: 14px 18px;
   align-items: start;
 }
 
@@ -941,89 +995,78 @@ kbd {
   flex-direction: column;
 }
 
-.showcase-stat-bars {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.showcase-stat-bars .stat-bar-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  color: var(--text-dim);
-}
-
-.showcase-stat-bars .stat-tag {
-  font-family: var(--font-pixel);
-  font-size: 8px;
-  color: var(--arcade-gold);
-}
-
 .garage-showcase {
   flex-shrink: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
+/* ============================================================
+ * HERO VEHICLE STAGE (HYDRAULIC WORKSHOP LIFT)
+ * ============================================================ */
 .showcase-stage {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px 0;
-  min-height: 200px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 12px 14px;
+  min-height: 220px;
+  background: 
+    radial-gradient(ellipse 65% 55% at 50% 25%, #22293d 0%, #111522 70%, #090b12 100%);
+  border: 3px solid #000000;
+  border-radius: 10px;
+  box-shadow: 
+    0 6px 0 #000000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -16px 36px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
 }
 
+/* Overhead Workshop Spotlight Cone */
 .stage-lighting {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 60% 80% at 50% 40%,
-    rgba(255, 204, 0, 0.06) 0%,
-    rgba(255, 204, 0, 0.02) 40%,
-    transparent 70%
+    ellipse 60% 80% at 50% 0%,
+    rgba(255, 214, 0, 0.14) 0%,
+    rgba(255, 120, 0, 0.05) 50%,
+    transparent 80%
   );
-  animation: stage-glow 3s ease-in-out infinite alternate;
 }
 
-@keyframes stage-glow {
-  0% { opacity: 0.6; }
-  100% { opacity: 1; }
-}
-
+/* Heavy 3D Arcade Stage Bumper Arrows */
 .stage-nav-btn {
   position: relative;
   z-index: 3;
-  width: 48px;
+  width: 46px;
   height: 48px;
   flex-shrink: 0;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background: linear-gradient(180deg, #37415e 0%, #1e2436 100%);
-  color: var(--arcade-gold);
+  border: 3px solid #000000;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffb300 0%, #e67e00 100%);
+  color: #1a0f00;
   font-family: var(--font-pixel);
   font-size: 16px;
+  font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.2);
-  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2);
+  box-shadow: 0 5px 0 #733c00, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2);
 }
 
 .stage-nav-btn:hover {
-  background: linear-gradient(180deg, #445175 0%, #29324e 100%);
+  background: linear-gradient(180deg, #ffc726 0%, #ff9500 100%);
+  color: #000000;
   transform: translateY(-2px);
-  box-shadow: 0 6px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 7px 0 #733c00, 0 0 14px rgba(255, 179, 0, 0.5);
 }
 
 .stage-nav-btn:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 1px 0 #733c00;
 }
 
 .stage-turntable {
@@ -1031,212 +1074,495 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
+  z-index: 2;
+  flex: 1;
 }
 
 #garage-car-canvas {
   display: block;
+  max-width: 100%;
+  height: auto;
   image-rendering: pixelated;
   image-rendering: -moz-crisp-edges;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
 }
 
+/* Heavy Hydraulic Workshop Lift Platform */
 .turntable-pedestal {
-  width: 320px;
-  max-width: 80vw;
-  height: 12px;
-  background: linear-gradient(180deg, #37415e, #1e2436);
-  border: 3px solid var(--ink);
+  width: 360px;
+  max-width: 86vw;
+  height: 16px;
+  background: linear-gradient(180deg, #3d455d 0%, #1f2434 100%);
+  border: 3px solid #000000;
   border-radius: 0 0 8px 8px;
-  box-shadow: 0 6px 0 var(--ink), 0 16px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 0 #000000, 0 12px 28px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   position: relative;
   overflow: hidden;
+  margin-top: -6px;
 }
 
+/* Diagonal Hazard Caution Striping */
 .pedestal-hazard {
   display: block;
   width: 100%;
   height: 100%;
   background: repeating-linear-gradient(
-    90deg,
-    var(--arcade-gold) 0px,
-    var(--arcade-gold) 12px,
-    var(--ink) 12px,
-    var(--ink) 24px
+    -45deg,
+    #ffcc00 0px,
+    #ffcc00 12px,
+    #141724 12px,
+    #141724 24px
   );
-  opacity: 0.3;
+  opacity: 0.85;
 }
 
-/* ---- Showcase Info Banner ---- */
+/* ---- Showcase Banner (Identity, Paint Studio & Dyno Telemetry) ---- */
 .showcase-banner {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 16px;
-  padding: 14px 18px;
-  background: var(--arcade-panel);
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.12);
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, #181d2a 0%, #0f121a 100%);
+  border: 3px solid #000000;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #000000, inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .showcase-info {
-  flex: 1;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
 }
 
 .showcase-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
 
 .showcase-header h3 {
   font-family: var(--font-pixel);
-  font-size: 14px;
+  font-size: 15px;
   color: #ffffff;
-  text-shadow: 1px 1px 0 var(--ink);
+  text-shadow: 2px 2px 0 #000000;
   margin: 0;
+  letter-spacing: 0.5px;
 }
 
 .vehicle-class-badge {
   font-family: var(--font-pixel);
-  font-size: 7px;
+  font-size: 8px;
   letter-spacing: 1px;
-  padding: 4px 10px;
+  padding: 4px 8px;
   background: #111420;
-  color: var(--arcade-cyan);
-  border: 2px solid var(--ink);
-  border-radius: 3px;
-  box-shadow: 0 2px 0 var(--ink);
+  color: #ffcc00;
+  border: 2px solid #000000;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #000000;
+  font-weight: 700;
 }
 
 .showcase-desc {
   font-family: var(--font-arcade);
   font-size: 13px;
-  color: var(--text-dim);
-  margin: 6px 0 0;
+  color: #94a3b8;
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* Custom Paint Studio Directly on Hero Stage */
+.monster-skins-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #090b12;
+  border: 2px solid #000000;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.7);
+  flex-wrap: wrap;
+}
+
+.skins-label {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: #ffcc00;
+  letter-spacing: 0.5px;
+}
+
+.skins-swatches {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* High-Gloss Circular Automotive Paint Swatches */
+.skin-swatch {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #000000;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #000000, inset 0 2px 3px rgba(255, 255, 255, 0.45);
+  transition: transform 0.08s steps(2), border-color 0.1s, box-shadow 0.1s;
+  position: relative;
+  outline: none;
+}
+
+.skin-swatch:hover {
+  transform: scale(1.18) translateY(-2px);
+  box-shadow: 0 5px 0 #000000;
+}
+
+.skin-swatch.active {
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 2px #ffcc00, 0 4px 0 #000000, 0 0 12px rgba(255, 204, 0, 0.8);
+  transform: scale(1.22);
+}
+
+.skin-swatch.locked {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+}
+
+.skin-swatch.locked::after {
+  content: '🔒';
+  font-size: 9px;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Segmented Automotive Dyno Telemetry Meters */
+.showcase-stat-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 8px 10px;
+  background: #090c14;
+  border: 2px solid #000000;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.showcase-stat-bars .stat-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.showcase-stat-bars .stat-tag {
+  font-family: var(--font-pixel);
+  font-size: 7.5px;
+  letter-spacing: 0.5px;
+  color: #94a3b8;
+}
+
+.showcase-stat-bars output {
+  font-family: var(--font-pixel);
+  font-size: 8.5px;
+  font-weight: 700;
+}
+
+#showcase-spd-val { color: #38bdf8; text-shadow: 0 0 6px rgba(56, 189, 248, 0.5); }
+#showcase-pwr-val { color: #fb923c; text-shadow: 0 0 6px rgba(251, 146, 60, 0.5); }
+#showcase-agl-val { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.5); }
+
+.showcase-stat-bars .bar-track {
+  width: 100%;
+  height: 9px;
+  background: #04060b;
+  border: 2px solid #000000;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+#showcase-spd-fill {
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.6);
+}
+
+#showcase-pwr-fill {
+  background: linear-gradient(90deg, #ea580c 0%, #f97316 100%);
+  box-shadow: 0 0 6px rgba(249, 115, 22, 0.6);
+}
+
+#showcase-agl-fill {
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 100%);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.6);
 }
 
 .showcase-action {
-  flex-shrink: 0;
+  width: 100%;
 }
 
+/* Big Juicy Tactile Action Button */
 .showcase-main-btn {
-  width: auto !important;
-  min-width: 140px;
+  width: 100% !important;
   margin: 0 !important;
-  padding: 12px 18px !important;
+  padding: 12px 20px !important;
+  font-family: var(--font-pixel) !important;
   font-size: 11px !important;
+  letter-spacing: 0.5px !important;
+  border: 3px solid #000000 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 5px 0 #000000, inset 0 2px 0 rgba(255, 255, 255, 0.3) !important;
+  cursor: pointer;
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2);
+}
+
+.showcase-main-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #000000 !important;
+}
+
+.showcase-main-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #000000 !important;
 }
 
 .showcase-main-btn.selected-btn {
-  background: #0f2e1b !important;
-  color: var(--arcade-green) !important;
-  border-color: var(--arcade-green) !important;
-  box-shadow: 0 4px 0 var(--ink) !important;
+  background: linear-gradient(180deg, #15803d 0%, #0d5427 100%) !important;
+  color: #ffffff !important;
+  border-color: #000000 !important;
+  box-shadow: 0 4px 0 #062b14, inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
   cursor: default;
 }
 
-/* ---- Garage Navigation Tabs ---- */
+/* ============================================================
+ * WORKSHOP CONTROL BAY: TABS & RETRO CARDS
+ * ============================================================ */
 .garage-tabs {
   display: flex;
   gap: 8px;
   justify-content: center;
-  background: #111420;
-  padding: 6px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 3px 0 var(--ink);
-  margin-bottom: 16px;
+  background: #090c14;
+  padding: 5px;
+  border: 3px solid #000000;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #000000, inset 0 2px 6px rgba(0, 0, 0, 0.7);
+  margin-bottom: 12px;
 }
 
 .tab-btn {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 10px 14px;
-  border: 2px solid transparent;
-  background: transparent;
-  color: var(--text-dim);
+  border: 2px solid #000000;
+  background: linear-gradient(180deg, #22293d 0%, #151a28 100%);
+  color: #94a3b8;
   font-family: var(--font-pixel);
-  font-size: 10px;
-  border-radius: 4px;
+  font-size: 9.5px;
+  letter-spacing: 0.5px;
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.1s steps(2);
+  box-shadow: 0 3px 0 #000000;
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2), background 0.1s;
+}
+
+.tab-btn:hover {
+  color: #ffffff;
+  background: linear-gradient(180deg, #2d364f 0%, #1b2133 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #000000;
 }
 
 .tab-btn.active {
-  background: var(--arcade-gold);
-  color: #1a0f00;
-  border-color: var(--ink);
-  box-shadow: 0 3px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.4);
-  font-weight: 700;
+  background: linear-gradient(180deg, #ffcc00 0%, #e69500 100%);
+  color: #170d00;
+  border-color: #000000;
+  box-shadow: 0 3px 0 #734000, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  font-weight: 900;
+  text-shadow: none;
 }
 
-/* ---- Garage Content Area ---- */
-.garage-tabs,
-.vehicle-list,
+/* ---- Upgrades Workbench (The Big Parts) ---- */
 .upgrade-list {
-  margin-left: 0;
-  margin-right: 0;
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 14px;
+  text-align: left;
 }
 
-.vehicle-list,
-.upgrade-list {
-  padding-bottom: 12px;
+.upgrade-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 3px solid #000000;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1f2537 0%, #131722 100%);
+  box-shadow: 0 4px 0 #000000, inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* Inspected vehicle highlight */
-.vehicle-card.inspected-vehicle {
-  border-color: var(--arcade-cyan);
-  background: #151e30;
-  box-shadow: 0 4px 0 var(--ink), 0 0 0 2px var(--arcade-cyan);
+.upgrade-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: #090c14;
+  border: 2px solid #000000;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
 }
 
-/* Vehicle Cards: 16-Bit Select Screen */
+.upgrade-copy h3 {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000000;
+  margin: 0;
+}
+
+.upgrade-copy p {
+  font-family: var(--font-arcade);
+  font-size: 13px;
+  color: #94a3b8;
+  margin: 2px 0 4px;
+}
+
+.upgrade-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.upgrade-level {
+  font-family: var(--font-pixel);
+  font-size: 7.5px;
+  letter-spacing: 0.5px;
+  color: #ffcc00;
+}
+
+/* Authentic LED Level Pip Blocks [■][■][■] */
+.upgrade-pips {
+  display: flex;
+  gap: 4px;
+}
+
+.upgrade-pips i {
+  width: 14px;
+  height: 8px;
+  background: #0b0e17;
+  border: 1px solid #000000;
+  border-radius: 2px;
+}
+
+.upgrade-pips i.on {
+  background: linear-gradient(180deg, #ffcc00 0%, #f59e0b 100%);
+  box-shadow: 0 0 8px rgba(255, 204, 0, 0.7);
+}
+
+.btn.upgrade-buy {
+  width: auto;
+  min-width: 125px;
+  margin: 0;
+  padding: 10px 14px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  border: 3px solid #000000;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ff7a00 0%, #d94b00 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 0 #732600, inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2);
+}
+
+.btn.upgrade-buy:hover {
+  background: linear-gradient(180deg, #ff9124 0%, #f05a00 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #732600;
+}
+
+.btn.upgrade-buy:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #732600;
+}
+
+.btn.upgrade-buy:disabled {
+  background: #2a3144 !important;
+  color: #64748b !important;
+  border-color: #000000 !important;
+  box-shadow: 0 3px 0 #000000 !important;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* ---- Vehicle Fleet Cards ---- */
 .vehicle-list {
   display: grid;
-  gap: 12px;
-  margin: 12px 0 16px;
+  gap: 10px;
+  margin: 4px 0 14px;
   text-align: left;
 }
 
 .vehicle-card {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) auto;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background: #141724;
-  box-shadow: 0 4px 0 var(--ink);
-  transition: transform 0.1s steps(2), border-color 0.1s;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 3px solid #000000;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1e2436 0%, #131722 100%);
+  box-shadow: 0 4px 0 #000000, inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: transform 0.06s steps(2), border-color 0.1s, box-shadow 0.1s;
+}
+
+.vehicle-card:hover {
+  border-color: #ffcc00;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #000000;
 }
 
 .vehicle-card.active-vehicle {
-  border-color: var(--arcade-gold);
-  background: #1b2033;
-  box-shadow: 0 4px 0 var(--ink), inset 0 0 0 2px var(--arcade-gold);
+  border-color: #ffcc00;
+  background: linear-gradient(180deg, #2a334d 0%, #182033 100%);
+  box-shadow: 0 4px 0 #000000, 0 0 12px rgba(255, 204, 0, 0.25);
+}
+
+.vehicle-card.inspected-vehicle {
+  outline: 2px solid #38bdf8;
 }
 
 .vehicle-preview-wrap {
-  width: 58px;
-  height: 58px;
-  border-radius: 4px;
-  background: #0d0f17;
-  border: 2px solid var(--ink);
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  background: #090c14;
+  border: 2px solid #000000;
   display: grid;
   place-items: center;
-  font-size: 28px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.1);
+  font-size: 24px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
 }
 
 .vehicle-info h3 {
   font-family: var(--font-pixel);
   font-size: 11px;
-  letter-spacing: 0.5px;
-  margin: 0;
   color: #ffffff;
+  margin: 0;
 }
 
 .vehicle-header {
@@ -1247,230 +1573,47 @@ kbd {
 
 .vehicle-cost-badge {
   font-family: var(--font-pixel);
-  font-size: 8px;
-  padding: 3px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 3px;
-  background: var(--arcade-gold);
+  font-size: 7.5px;
+  padding: 2px 6px;
+  border: 2px solid #000000;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffcc00 0%, #f59e0b 100%);
   color: #1a0f00;
-  box-shadow: 0 2px 0 var(--ink);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  font-weight: 700;
 }
 
 .vehicle-cost-badge.free {
-  background: var(--arcade-green);
-  color: #00260e;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  color: #ffffff;
 }
 
 .vehicle-info p {
   font-family: var(--font-arcade);
-  font-size: 13px;
-  color: var(--text-dim);
-  margin: 3px 0 6px;
+  font-size: 12.5px;
+  color: #94a3b8;
+  margin: 3px 0 0;
+  line-height: 1.3;
 }
 
-/* Segmented 16-Bit Stat Bars */
-.stat-bars {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.stat-bar-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  color: var(--text-dim);
-}
-
-.bar-track {
-  width: 48px;
-  height: 8px;
-  background: #090a10;
-  border: 2px solid var(--ink);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.bar-fill {
-  height: 100%;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--arcade-gold) 0px,
-    var(--arcade-gold) 5px,
-    var(--ink) 5px,
-    var(--ink) 7px
-  );
-}
-
-/* Monster Truck Pixel Swatches */
-.monster-skins-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.skins-label {
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  color: var(--text-dim);
-}
-
-.skins-swatches {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.skin-swatch {
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--ink);
-  border-radius: 3px;
-  cursor: pointer;
-  box-shadow: 0 2px 0 var(--ink);
-  transition: transform 0.08s steps(2);
-  position: relative;
-  outline: none;
-}
-
-.skin-swatch:hover {
-  transform: scale(1.15) translateY(-2px);
-}
-
-.skin-swatch.active {
-  border-color: #ffffff;
-  outline: 2px solid var(--arcade-gold);
-  transform: scale(1.2);
-}
-
-.skin-swatch.locked {
-  opacity: 0.4;
-  filter: grayscale(0.8);
-}
-
-.skin-swatch.locked::after {
-  content: '🔒';
-  font-size: 8px;
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-
-/* Action Buttons inside Cards */
 .vehicle-action-btn {
   width: auto;
-  min-width: 125px;
+  min-width: 105px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 9px 12px;
+  font-family: var(--font-pixel);
   font-size: 9px;
-  letter-spacing: 0.5px;
+  border: 3px solid #000000;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 #000000;
+  cursor: pointer;
 }
 
 .vehicle-action-btn.selected-btn {
-  background: #0f2e1b;
-  color: var(--arcade-green);
-  border: 2px solid var(--arcade-green);
-  box-shadow: 0 3px 0 var(--ink);
+  background: #14532d !important;
+  color: #4ade80 !important;
+  border-color: #000000 !important;
+  box-shadow: 0 3px 0 #000000 !important;
   cursor: default;
-  pointer-events: none;
-}
-
-/* 16-Bit Upgrades Workbench */
-.upgrade-list {
-  display: grid;
-  gap: 10px;
-  margin: 12px 0 16px;
-  text-align: left;
-}
-
-.upgrade-card {
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background: #141724;
-  box-shadow: 0 4px 0 var(--ink);
-}
-
-.upgrade-icon {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  background: #0e1018;
-  border: 2px solid var(--ink);
-  border-radius: 4px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.15);
-}
-
-.upgrade-copy h3 {
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  color: #ffffff;
-}
-
-.upgrade-copy p {
-  font-family: var(--font-arcade);
-  font-size: 13px;
-  color: var(--text-dim);
-  margin: 2px 0 4px;
-}
-
-.upgrade-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.upgrade-level {
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  letter-spacing: 0.5px;
-  line-height: 1.2;
-  color: var(--arcade-gold);
-  white-space: nowrap;
-}
-
-/* 16-Bit Level Pip Blocks [■][■][■] */
-.upgrade-pips {
-  display: flex;
-  gap: 4px;
-}
-
-.upgrade-pips i {
-  width: 14px;
-  height: 6px;
-  background: #24293d;
-  border: 1px solid var(--ink);
-  border-radius: 1px;
-}
-
-.upgrade-pips i.on {
-  background: var(--arcade-gold);
-  box-shadow: 0 0 6px rgba(255, 204, 0, 0.6);
-}
-
-.btn.upgrade-buy {
-  width: auto;
-  min-width: 128px;
-  margin: 0;
-  padding: 10px 12px;
-  font-size: 9px;
 }
 
 /* ---------------- GAME OVER & PAUSE (2D RACING OVERLAYS WITH CORNERS) ---------------- */
@@ -2493,35 +2636,7 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
 .btn:hover { filter: brightness(1.07); transform: translateY(-2px); box-shadow: 0 6px 0 #17352a; }
 .fine-print { color: #607466; }
 
-.garage-screen { background: rgba(14,43,32,.78); backdrop-filter: blur(9px); }
-.garage-container { background: linear-gradient(145deg,#fffaf0,#edf2df); border: 1px solid rgba(23,53,42,.25); border-radius: 22px; box-shadow: 0 20px 70px rgba(7,29,21,.5), 0 5px 0 #b8cda4; scrollbar-color: #e87832 #dce8d0; }
-.garage-topbar { background: #1f513b; border-bottom: 0; box-shadow: none; padding: 18px 22px; }
-.garage-badge { color: #ffc277; font: 700 10px var(--font-arcade); }
-.garage-topbar h2 { color: #fff6df; text-shadow: none; font: 800 20px var(--font-arcade); }
-.wallet-badge { background: #173b2d; border: 1px solid rgba(255,255,255,.2); border-left: 4px solid #f6a04e; box-shadow: none; }
-.wallet-badge strong { color: #ffc277; text-shadow: none; }
-.garage-close-btn, .stage-nav-btn { background: #2d6749; color: #fff8e6; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 3px 0 #17352a; }
-.garage-showcase { padding: 22px; }
-.showcase-stage { background: radial-gradient(ellipse at 50% 50%,#e3efd2 0%,#c5dcba 100%); border-radius: 16px; overflow: hidden; }
-.stage-lighting { background: radial-gradient(ellipse 60% 80% at 50% 40%,rgba(255,255,255,.6),transparent 70%); }
-.turntable-pedestal { background: #6b8b69; border: 0; box-shadow: 0 5px 0 #3e6048, 0 16px 32px rgba(31,66,45,.25); }
-.showcase-banner { background: #f7efdc; border: 1px solid #ccdabd; border-radius: 12px; box-shadow: none; }
-.showcase-header h3 { color: #1e513a; text-shadow: none; font: 800 18px var(--font-arcade); }
-.showcase-desc, .vehicle-info p, .upgrade-copy p { color: #607466; }
-.vehicle-class-badge { background: #e7f0dc; color: #397151; border: 1px solid #b9d1ab; box-shadow: none; }
-.garage-tabs { background: #dfead4; border: 1px solid #bfd2b4; border-radius: 12px; box-shadow: none; }
-.tab-btn { color: #557364; font: 800 11px var(--font-arcade); }
-.tab-btn.active { background: #2d6749; color: #fffaf0; border-color: #17352a; box-shadow: 0 3px 0 #17352a; }
-.vehicle-card, .upgrade-card { background: #fffaf0; border: 1px solid #cad9c0; border-radius: 14px; box-shadow: 0 4px 0 #c2d2b8; }
-.vehicle-card.active-vehicle, .vehicle-card.inspected-vehicle { border-color: #e87832; background: #fff6e5; box-shadow: 0 4px 0 #c2d2b8, inset 0 0 0 2px #f6a04e; }
-.vehicle-preview-wrap, .upgrade-icon { background: #e7f0dc; border: 1px solid #bfd2b4; box-shadow: none; }
-.vehicle-info h3, .upgrade-copy h3 { color: #1e513a; font: 800 13px var(--font-arcade); }
-.bar-track { background: #d9e5d1; border: 0; }
-.bar-fill { background: #e87832; }
-.vehicle-cost-badge { background: #f6c56c; border: 0; box-shadow: none; }
-.vehicle-cost-badge.free { background: #a9d28e; color: #17352a; }
-.upgrade-pips i { background: #d9e5d1; border: 0; }
-.upgrade-pips i.on { background: #e87832; box-shadow: none; }
+
 
 #screen-over .panel, #screen-pause .panel { background: #fffaf0; border: 1px solid #c2d5b2; box-shadow: 0 18px 60px rgba(7,29,21,.45), 0 5px 0 #c3d2b7; }
 #screen-over h2, #screen-pause h2 { color: #1e513a; background: none; -webkit-text-fill-color: initial; filter: none; text-shadow: none; font: 900 42px var(--font-arcade); }
@@ -2974,9 +3089,10 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
     padding: 0 !important;
     border-radius: 0 !important;
     border: none !important;
+    box-shadow: none !important;
   }
   .garage-topbar {
-    padding: 4px 8px !important;
+    padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left)) !important;
     border-radius: 0 !important;
   }
   .garage-topbar h2 {
@@ -2984,66 +3100,85 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
   }
   .garage-body {
     display: grid !important;
-    grid-template-columns: 1.05fr 1fr !important;
-    gap: 8px !important;
-    padding: 6px 10px !important;
+    grid-template-columns: 1.1fr 1fr !important;
+    gap: 10px !important;
+    padding: 4px max(12px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
     height: calc(100dvh - 44px) !important;
     overflow-y: hidden !important;
   }
   .garage-showcase {
     display: flex !important;
     flex-direction: column !important;
-    gap: 4px !important;
+    gap: 6px !important;
     padding: 0 !important;
     height: 100% !important;
     overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
   .showcase-stage {
-    min-height: 100px !important;
-    height: 100px !important;
-    padding: 2px 0 !important;
+    min-height: 125px !important;
+    height: 125px !important;
+    padding: 2px 4px !important;
     gap: 6px !important;
   }
   #garage-car-canvas {
-    width: 210px !important;
-    height: 80px !important;
+    width: 285px !important;
+    height: 108px !important;
   }
   .turntable-pedestal {
-    width: 175px !important;
-    height: 6px !important;
+    width: 235px !important;
+    height: 9px !important;
   }
   .stage-nav-btn {
-    width: 32px !important;
-    height: 32px !important;
-    font-size: 11px !important;
+    width: 38px !important;
+    height: 42px !important;
+    font-size: 13px !important;
   }
   .showcase-banner {
-    padding: 6px 8px !important;
-    margin-top: 4px !important;
-    gap: 8px !important;
+    padding: 6px 10px !important;
+    margin-top: 0 !important;
+    gap: 6px !important;
   }
   .showcase-header h3 {
-    font-size: 11px !important;
+    font-size: 12px !important;
   }
   .vehicle-class-badge {
-    font-size: 6px !important;
-    padding: 2px 5px !important;
+    font-size: 6.5px !important;
+    padding: 2px 6px !important;
   }
   .showcase-desc {
-    font-size: 8.5px !important;
+    font-size: 9px !important;
+    margin: 1px 0 0 0 !important;
+  }
+  .monster-skins-row {
+    padding: 3px 6px !important;
     margin: 2px 0 0 0 !important;
+    gap: 5px !important;
+  }
+  .skins-label {
+    font-size: 7px !important;
+  }
+  .skin-swatch {
+    width: 19px !important;
+    height: 19px !important;
   }
   .showcase-stat-bars {
     display: grid !important;
     grid-template-columns: repeat(3, 1fr) !important;
     gap: 4px !important;
-    margin-top: 4px !important;
-    padding-top: 4px !important;
+    margin-top: 2px !important;
+    padding: 4px 6px !important;
+  }
+  .showcase-stat-bars .stat-tag {
+    font-size: 7px !important;
+  }
+  .showcase-stat-bars output {
+    font-size: 8px !important;
   }
   .showcase-main-btn {
     min-width: 90px !important;
-    padding: 6px 10px !important;
-    font-size: 9px !important;
+    padding: 8px 12px !important;
+    font-size: 9.5px !important;
     min-height: 32px !important;
   }
   .garage-content-panel {
@@ -3051,6 +3186,7 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
     flex-direction: column !important;
     height: 100% !important;
     overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
   .garage-tabs {
     margin: 0 0 6px 0 !important;
@@ -3058,30 +3194,30 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
     flex-shrink: 0 !important;
   }
   .tab-btn {
-    padding: 5px 6px !important;
+    padding: 7px 8px !important;
     font-size: 8.5px !important;
   }
   .vehicle-list, .upgrade-list {
     margin: 0 !important;
     gap: 6px !important;
-    padding-bottom: 10px !important;
+    padding-bottom: max(32px, env(safe-area-inset-bottom)) !important;
   }
   .vehicle-card {
-    padding: 5px 6px !important;
-    gap: 6px !important;
-    grid-template-columns: 32px 1fr auto !important;
+    padding: 7px 9px !important;
+    gap: 8px !important;
+    grid-template-columns: 36px 1fr auto !important;
   }
   .vehicle-preview-wrap {
-    width: 32px !important;
-    height: 32px !important;
-    font-size: 16px !important;
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 18px !important;
   }
   .vehicle-info h3 {
-    font-size: 9.5px !important;
+    font-size: 10px !important;
   }
   .vehicle-cost-badge {
-    font-size: 6.5px !important;
-    padding: 1px 4px !important;
+    font-size: 7px !important;
+    padding: 2px 5px !important;
   }
   .vehicle-info p {
     display: none !important;
@@ -3090,33 +3226,43 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
     display: none !important;
   }
   .vehicle-action-btn {
-    min-width: 65px !important;
-    padding: 5px 6px !important;
-    font-size: 8px !important;
-    min-height: 26px !important;
+    min-width: 80px !important;
+    padding: 7px 8px !important;
+    font-size: 8.5px !important;
+    min-height: 28px !important;
   }
   .upgrade-card {
-    padding: 5px 6px !important;
-    gap: 6px !important;
-    grid-template-columns: 30px 1fr auto !important;
+    padding: 7px 9px !important;
+    gap: 8px !important;
+    grid-template-columns: 36px 1fr auto !important;
   }
   .upgrade-icon {
-    width: 30px !important;
-    height: 30px !important;
-    font-size: 15px !important;
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 18px !important;
   }
   .upgrade-copy h3 {
-    font-size: 9.5px !important;
+    font-size: 10px !important;
   }
   .upgrade-copy p {
-    font-size: 8px !important;
+    font-size: 8.5px !important;
     margin: 1px 0 !important;
   }
-  .upgrade-buy {
-    min-width: 70px !important;
-    padding: 5px 6px !important;
-    font-size: 8px !important;
-    min-height: 26px !important;
+  .upgrade-meta {
+    margin-top: 3px !important;
+  }
+  .upgrade-level {
+    font-size: 7px !important;
+  }
+  .upgrade-pips i {
+    width: 12px !important;
+    height: 6px !important;
+  }
+  .btn.upgrade-buy {
+    min-width: 95px !important;
+    padding: 7px 9px !important;
+    font-size: 8.5px !important;
+    min-height: 28px !important;
   }
 }
 
@@ -3130,38 +3276,6 @@ button:focus-visible { outline: 3px solid #ffd08a; outline-offset: 3px; }
   body{overflow:hidden}
 }
 
-*, *::before, *::after {
-  box-shadow: none !important;
-  text-shadow: none !important;
-  filter: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  transition: none !important;
-  animation: none !important;
-}
-
-#app::after, .stage-lighting { display: none !important; }
-
-.panel, .garage-container, .showcase-stage, .hud-chip, .fuel-wrap, .nitro-wrap,
-.vehicle-card, .upgrade-card, .touch-btn, .btn, .tab-btn, .garage-close-btn,
-.stat, .vehicle-preview-wrap, .upgrade-icon { background-image: none !important; }
-
-.panel { background-color: #fffaf0 !important; }
-.garage-container { background-color: #fffaf0 !important; }
-.showcase-stage { background-color: #d6e8c6 !important; }
-.hud-chip { background-image: none !important; }
-.hud-chip.score { background-color: #47301e !important; }
-.fuel-wrap, .nitro-wrap { background-color: #131724 !important; }
-.vehicle-card, .upgrade-card, .stat, .vehicle-preview-wrap, .upgrade-icon { background-color: #fffaf0 !important; }
-.speed-track > span, #speed-fill { background: #8fcf75 !important; }
-.fuel-fill { background: #8fcf75 !important; }
-.fuel-fill.low { background: #ff9100 !important; }
-.nitro-fill { background: #00e5ff !important; }
-.bar-fill { background: #e87832 !important; }
-.btn.primary { background: #e87832 !important; }
-.btn.ghost { background: #37415e !important; }
-.touch-btn.boost { background: #0e3a4a !important; }
-.nitro-wrap.full, .fuel-fill.low { animation: none !important; }
 
 /* ============================================================
  * SIMPLE PRELOADER STYLES

@@ -159,7 +159,7 @@ class Car {
       }
       return false;
     }
-    const surface = this.terrain.heightAt(wheel.position.x);
+    const surface = this.terrain.surfaceAt(wheel.position.x);
     const wr = (this.spec && this.spec.WHEEL_R) || CFG.CAR.WHEEL_R;
     return (wheel.position.y + wr) >= surface - 5;
   }
@@ -455,7 +455,7 @@ class Car {
         const pt = samplePoints[i];
         const wx = this.chassis.position.x + pt.x * cos - pt.y * sin;
         const wy = this.chassis.position.y + pt.x * sin + pt.y * cos;
-        const ground = this.terrain.heightAt(wx);
+        const ground = this.terrain.surfaceAt(wx);
         if (wy > ground - 2) {
           roofContact = true;
           break;

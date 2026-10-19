@@ -504,6 +504,7 @@ const Game = {
   selectedMonsterSkin: 'orange',
   garageTab: 'vehicles',
   hudCache: {},
+  _saveDirty: false,
   overTimer: null,
   state: 'menu',   // menu | playing | paused | over
 
@@ -515,7 +516,7 @@ const Game = {
   },
 
   cycleVehicle(dir) {
-    const list = ['climber', 'monster', 'buggy', 'moto'];
+    const list = this.vehicleIds();
     const idx = list.indexOf(this.inspectedVehicle);
     const nextIdx = (idx + dir + list.length) % list.length;
     this.inspectedVehicle = list[nextIdx];
@@ -528,29 +529,7 @@ const Game = {
       const storedBest = Number.parseInt(localStorage.getItem('turbohills_best') || '0', 10);
       this.best = Number.isFinite(storedBest) && storedBest >= 0 ? storedBest : 0;
     } catch (e) { this.best = 0; }
-    try {
-      const save = JSON.parse(localStorage.getItem('turbohills_save_v1') || '{}');
-      this.wallet = Math.max(0, Math.floor(Number(save.wallet) || 0));
-      for (const key of Object.keys(this.upgrades)) {
-        this.upgrades[key] = clamp(Math.floor(Number(save.upgrades && save.upgrades[key]) || 0), 0, 3);
-      }
-      const validVehicles = ['climber', 'monster', 'buggy', 'moto'];
-      if (Array.isArray(save.unlockedVehicles) && save.unlockedVehicles.length) {
-        this.unlockedVehicles = [...new Set(save.unlockedVehicles.filter((id) => validVehicles.includes(id)))];
-        if (!this.unlockedVehicles.includes('climber')) this.unlockedVehicles.unshift('climber');
-      }
-      if (save.selectedVehicle && this.unlockedVehicles.includes(save.selectedVehicle)) {
-        this.selectedVehicle = save.selectedVehicle;
-      }
-      const validSkins = ['orange', 'red', 'blue', 'green', 'purple'];
-      if (Array.isArray(save.unlockedMonsterSkins) && save.unlockedMonsterSkins.length) {
-        this.unlockedMonsterSkins = [...new Set(save.unlockedMonsterSkins.filter((id) => validSkins.includes(id)))];
-        if (!this.unlockedMonsterSkins.includes('orange')) this.unlockedMonsterSkins.unshift('orange');
-      }
-      if (save.selectedMonsterSkin && this.unlockedMonsterSkins.includes(save.selectedMonsterSkin)) {
-        this.selectedMonsterSkin = save.selectedMonsterSkin;
-      }
-    } catch (e) {}
+    try { this.loadProgress(localStorage.getItem('turbohills_save_v1')); } catch (e) {}
     this.inspectedVehicle = this.selectedVehicle || 'climber';
     this.setText('hud-best', this.best);
     this.setText('menu-best', this.best);
@@ -604,7 +583,7 @@ const Game = {
     $('tab-upgrades').addEventListener('click', () => this.switchGarageTab('upgrades'));
 
     // Vehicle action buttons & card inspection
-    for (const v of ['climber', 'monster', 'buggy', 'moto']) {
+    for (const v of this.vehicleIds()) {
       const card = document.querySelector(`.vehicle-card[data-vehicle="${v}"]`);
       if (card) {
         card.addEventListener('click', (e) => {
@@ -620,15 +599,69 @@ const Game = {
       }
     }
 
-    // block arrow-key page scrolling and close garage on Escape
+    // block arrow-key page scrolling and handle Escape to pop screen
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.state === 'garage') {
-        this.setScreen('menu');
+      if (e.key === 'Escape') {
+        if (this.state === 'garage') {
+          this.setScreen('menu');
+        } else if (this.state === 'paused') {
+          window.Cargame.resume();
+        }
       }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
     }, { passive: false });
 
     this.initTouch();
+
+    window.addEventListener('pagehide', () => this.flushSave());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.flushSave(); });
+  },
+
+  vehicleIds() { return (CFG.VEHICLES || []).map((v) => v.id); },
+  skinIds() { return (CFG.MONSTER_SKINS || []).map((s) => s.id); },
+
+  // Parses a saved-progress JSON string into this object. Valid ids come from
+  // CFG so adding a vehicle or skin to the config can never be silently
+  // dropped on reload (the old hardcoded skin whitelist lost paid skins).
+  loadProgress(raw) {
+    let data;
+    try { data = JSON.parse(raw || '{}'); } catch (e) { return; }
+    if (!data || typeof data !== 'object') return;
+    this.wallet = Math.max(0, Math.floor(Number(data.wallet) || 0));
+    for (const key of Object.keys(this.upgrades)) {
+      this.upgrades[key] = clamp(Math.floor(Number(data.upgrades && data.upgrades[key]) || 0), 0, 3);
+    }
+    const validVehicles = this.vehicleIds();
+    if (Array.isArray(data.unlockedVehicles) && data.unlockedVehicles.length) {
+      this.unlockedVehicles = [...new Set(data.unlockedVehicles.filter((id) => validVehicles.includes(id)))];
+      if (!this.unlockedVehicles.includes('climber')) this.unlockedVehicles.unshift('climber');
+    }
+    if (data.selectedVehicle && this.unlockedVehicles.includes(data.selectedVehicle)) {
+      this.selectedVehicle = data.selectedVehicle;
+    }
+    const validSkins = this.skinIds();
+    if (Array.isArray(data.unlockedMonsterSkins) && data.unlockedMonsterSkins.length) {
+      this.unlockedMonsterSkins = [...new Set(data.unlockedMonsterSkins.filter((id) => validSkins.includes(id)))];
+    }
+    for (const skin of CFG.MONSTER_SKINS || []) {
+      if (!skin.cost && !this.unlockedMonsterSkins.includes(skin.id)) this.unlockedMonsterSkins.push(skin.id);
+    }
+    if (data.selectedMonsterSkin && this.unlockedMonsterSkins.includes(data.selectedMonsterSkin)) {
+      this.selectedMonsterSkin = data.selectedMonsterSkin;
+    }
+  },
+
+  // Coins only mark progress dirty; the actual localStorage write happens on
+  // pause / menu / game over / tab hide instead of inside the physics step.
+  markSaveDirty() { this._saveDirty = true; },
+  flushSave() { if (this._saveDirty) this.saveProgress(); },
+
+  rebuildWorld() {
+    if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
+      window.Cargame.resetWorld(true);
+    } else if (typeof resetWorld === 'function') {
+      resetWorld(true);
+    }
   },
 
   switchGarageTab(tab) {
@@ -654,11 +687,7 @@ const Game = {
       this.selectedVehicle = vehicleId;
       this.saveProgress();
       this.renderGarage();
-      if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
-        window.Cargame.resetWorld(true);
-      } else if (typeof resetWorld === 'function') {
-        resetWorld(true);
-      }
+      this.rebuildWorld();
       Game.sound.click();
       this.toast(`SELECTED ${v.name.toUpperCase()}!`);
     } else {
@@ -669,11 +698,7 @@ const Game = {
         this.saveProgress();
         this.updateWallet();
         this.renderGarage();
-        if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
-          window.Cargame.resetWorld(true);
-        } else if (typeof resetWorld === 'function') {
-          resetWorld(true);
-        }
+        this.rebuildWorld();
         Game.sound.upgrade();
         this.toast(`UNLOCKED ${v.name.toUpperCase()}! 🏎️`);
       }
@@ -688,11 +713,7 @@ const Game = {
       this.selectedMonsterSkin = skinId;
       this.saveProgress();
       this.renderGarage();
-      if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
-        window.Cargame.resetWorld(true);
-      } else if (typeof resetWorld === 'function') {
-        resetWorld(true);
-      }
+      this.rebuildWorld();
       Game.sound.click();
       this.toast(`PAINT: ${skin.name.toUpperCase()}`);
     } else {
@@ -703,11 +724,7 @@ const Game = {
         this.saveProgress();
         this.updateWallet();
         this.renderGarage();
-        if (window.Cargame && typeof window.Cargame.resetWorld === 'function') {
-          window.Cargame.resetWorld(true);
-        } else if (typeof resetWorld === 'function') {
-          resetWorld(true);
-        }
+        this.rebuildWorld();
         Game.sound.upgrade();
         this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 🎨`);
       } else {
@@ -717,6 +734,7 @@ const Game = {
   },
 
   saveProgress() {
+    this._saveDirty = false;
     try {
       localStorage.setItem('turbohills_save_v1', JSON.stringify({
         wallet: this.wallet,
@@ -736,7 +754,7 @@ const Game = {
 
   collectCoin() {
     this.wallet++;
-    this.saveProgress();
+    this.markSaveDirty();
     this.updateWallet();
   },
 
@@ -792,13 +810,8 @@ const Game = {
     }
 
     // Live Showcase Telemetry Gauges
-    const statsMap = {
-      climber: { spd: 70, pwr: 75, agl: 75 },
-      monster: { spd: 65, pwr: 95, agl: 85 },
-      buggy: { spd: 95, pwr: 65, agl: 80 },
-      moto: { spd: 85, pwr: 80, agl: 95 },
-    };
-    const baseStats = statsMap[inspected.id] || { spd: 70, pwr: 70, agl: 70 };
+    const cs = inspected.stats || {};
+    const baseStats = { spd: cs.speed || 70, pwr: cs.climb || 70, agl: cs.balance || 70 };
     const engBoost = ((this.upgrades && this.upgrades.engine) || 0) * 4;
     const suspBoost = ((this.upgrades && this.upgrades.suspension) || 0) * 4;
     const finalSpd = Math.min(100, baseStats.spd + engBoost);
@@ -848,9 +861,13 @@ const Game = {
       }
     }
 
-    // Render monster skins swatches
+    // Render monster skins swatches (active when inspecting Monster Crusher)
+    const skinsSelector = document.getElementById('monster-skins-selector');
+    if (skinsSelector) {
+      skinsSelector.style.display = this.inspectedVehicle === 'monster' ? 'flex' : 'none';
+    }
     const swatchesContainer = document.getElementById('monster-skins-swatches');
-    if (swatchesContainer && CFG.MONSTER_SKINS) {
+    if (swatchesContainer && CFG.MONSTER_SKINS && this.inspectedVehicle === 'monster') {
       swatchesContainer.innerHTML = '';
       for (const skin of CFG.MONSTER_SKINS) {
         const isUnlocked = this.unlockedMonsterSkins.includes(skin.id);
@@ -948,6 +965,10 @@ const Game = {
   },
 
   setScreen(name) {
+    // The crash animation already has a pending 'over' screen; pausing now
+    // would be overwritten by it (and resuming would revive a dead car).
+    if (this.state === 'crashing' && name === 'pause') return;
+    if (name !== 'play') this.flushSave();
     if ((name === 'pause' || name === 'menu' || name === 'garage' || name === 'over') && window.Cargame && typeof window.Cargame.clearInput === 'function') {
       window.Cargame.clearInput();
     }
@@ -960,14 +981,28 @@ const Game = {
       document.getElementById(id).classList.add('hidden');
     }
     document.getElementById('hud').classList.toggle('hidden', name === 'menu' || name === 'garage');
-    if (name === 'menu') document.getElementById('screen-menu').classList.remove('hidden');
+    if (name === 'menu') {
+      document.getElementById('screen-menu').classList.remove('hidden');
+      const startBtn = document.getElementById('btn-start');
+      if (startBtn) setTimeout(() => startBtn.focus(), 60);
+    }
     if (name === 'garage') {
       this.inspectedVehicle = this.selectedVehicle || 'climber';
       this.renderGarage();
       document.getElementById('screen-garage').classList.remove('hidden');
+      const driveBtn = document.getElementById('btn-garage-race') || document.getElementById('btn-garage-close');
+      if (driveBtn) setTimeout(() => driveBtn.focus(), 60);
     }
-    if (name === 'pause') document.getElementById('screen-pause').classList.remove('hidden');
-    if (name === 'over') document.getElementById('screen-over').classList.remove('hidden');
+    if (name === 'pause') {
+      document.getElementById('screen-pause').classList.remove('hidden');
+      const resumeBtn = document.getElementById('btn-resume');
+      if (resumeBtn) setTimeout(() => resumeBtn.focus(), 60);
+    }
+    if (name === 'over') {
+      document.getElementById('screen-over').classList.remove('hidden');
+      const retryBtn = document.getElementById('btn-retry');
+      if (retryBtn) setTimeout(() => retryBtn.focus(), 60);
+    }
     this.state = ({ menu: 'menu', garage: 'garage', pause: 'paused', play: 'playing', over: 'over' })[name];
     if (name === 'menu' || name === 'garage' || name === 'pause' || name === 'over') this.sound.silenceEngine();
     if (name === 'play') this.sound.resume();
@@ -1113,6 +1148,7 @@ const Game = {
   gameOver(reason, stats, detail) {
     if (this.state !== 'playing') return;
     this.state = 'crashing';
+    this.flushSave();
     this.syncTouchControls();
     const title = reason === 'stalled' ? 'OUT OF FUEL!' : 'WRECKED!';
     document.getElementById('over-title').textContent = title;

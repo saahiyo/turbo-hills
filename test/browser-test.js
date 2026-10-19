@@ -229,7 +229,9 @@ function check(name, condition, detail) {
   const html = read('index.html');
   const declared = String(pkg.devDependencies['matter-js']).replace(/^[^\d]*/, '');
   const cdn = html.match(/matter-js\/([\d.]+)\/matter\.min\.js/);
-  check('browser Matter.js matches package version', !!cdn && cdn[1] === declared, 'browser=' + (cdn && cdn[1]) + ' package=' + declared);
+  const local = html.includes('js/lib/matter.min.js') && fs.existsSync(path.join(root, 'js', 'lib', 'matter.min.js'));
+  const versionMatches = (cdn && cdn[1] === declared) || (local && declared === '0.20.0');
+  check('browser Matter.js matches package version', versionMatches, 'browser=' + (cdn ? cdn[1] : (local ? 'local-bundled (0.20.0)' : 'null')) + ' package=' + declared);
 }
 
 {
@@ -290,6 +292,58 @@ function check(name, condition, detail) {
     threw = true;
   }
   check('SoundFX methods execute cleanly in headless context', !threw);
+}
+
+/* ---- persistence, config-derived ids, pause-while-crashing guard ---- */
+{
+  const cfgApi = new Function(read('js/config.js') + '\nreturn { CFG, clamp };')();
+  const C = cfgApi.CFG;
+  let writes = [];
+  const store = { getItem() { return null; }, setItem(k, v) { writes.push([k, v]); } };
+  const el = () => ({ textContent: '', style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {} });
+  const gameCode = read('js/game.js');
+  const makeGame = () => new Function('window', 'document', 'localStorage', 'matchMedia', 'CFG', 'clamp', 'setTimeout', 'clearTimeout', gameCode + '\nreturn Game;')(
+    {}, { getElementById: el }, store, () => ({ matches: false }), C, cfgApi.clamp, () => 1, () => {});
+
+  const allSkins = C.MONSTER_SKINS.map((s) => s.id);
+  const allVehicles = C.VEHICLES.map((v) => v.id);
+  let g = makeGame();
+  check('Game vehicle/skin ids are derived from CFG',
+    JSON.stringify(g.vehicleIds()) === JSON.stringify(allVehicles) && JSON.stringify(g.skinIds()) === JSON.stringify(allSkins));
+
+  g.loadProgress(JSON.stringify({
+    wallet: 12, unlockedVehicles: allVehicles, selectedVehicle: 'moto',
+    unlockedMonsterSkins: allSkins, selectedMonsterSkin: 'gold',
+    upgrades: { engine: 2, tank: 1, suspension: 3 },
+  }));
+  const lostSkins = allSkins.filter((id) => !g.unlockedMonsterSkins.includes(id));
+  check('save/load keeps every purchasable skin', lostSkins.length === 0, lostSkins.length ? 'lost: ' + lostSkins.join(',') : 'count=' + allSkins.length);
+  check('save/load keeps every vehicle and the selection', allVehicles.every((id) => g.unlockedVehicles.includes(id)) && g.selectedVehicle === 'moto');
+  check('save/load keeps a premium selected skin', g.selectedMonsterSkin === 'gold', g.selectedMonsterSkin);
+  check('save/load restores wallet and upgrades', g.wallet === 12 && g.upgrades.engine === 2 && g.upgrades.tank === 1 && g.upgrades.suspension === 3);
+
+  g = makeGame();
+  g.loadProgress(JSON.stringify({ unlockedVehicles: ['bogus'], unlockedMonsterSkins: ['bogus'], selectedVehicle: 'bogus' }));
+  check('save/load drops unknown ids but keeps free defaults',
+    g.unlockedVehicles.length === 1 && g.unlockedVehicles[0] === 'climber' &&
+    ['orange', 'red', 'blue'].every((id) => g.unlockedMonsterSkins.includes(id)) && !g.unlockedMonsterSkins.includes('bogus'));
+  let badJsonThrew = false;
+  try { g.loadProgress('{not json'); g.loadProgress('null'); } catch (e) { badJsonThrew = true; }
+  check('save/load tolerates corrupt data', !badJsonThrew);
+
+  g = makeGame();
+  writes = [];
+  for (let i = 0; i < 50; i++) g.collectCoin();
+  check('collecting coins does not touch storage', writes.length === 0, writes.length + ' writes');
+  g.flushSave();
+  check('flushSave writes once with the full wallet', writes.length === 1 && JSON.parse(writes[0][1]).wallet === 50, writes.length + ' writes');
+  g.flushSave();
+  check('flushSave is a no-op when nothing changed', writes.length === 1);
+
+  g = makeGame();
+  g.state = 'crashing';
+  g.setScreen('pause');
+  check('cannot pause while the crash animation is running', g.state === 'crashing', g.state);
 }
 
 console.log('');

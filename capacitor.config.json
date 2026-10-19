@@ -1,0 +1,17 @@
+{
+  "appId": "com.turbohills.cargame",
+  "appName": "Turbo Hills",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#090a10"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "backgroundColor": "#090a10",
+      "showSpinner": false
+    }
+  }
+}

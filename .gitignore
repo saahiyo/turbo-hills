@@ -14,3 +14,11 @@ desktop.ini
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Android build outputs & local bundle
+.gradle/
+android/build/
+android/.gradle/
+android/app/build/
+*.apk
+www/
