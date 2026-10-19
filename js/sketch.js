@@ -18,6 +18,8 @@ let exhaustAccumulator = 0;
 let runTime = 0;
 let runSeed = 1;
 let lastBiomeIndex = -1;
+let currentGravity = (typeof CFG !== 'undefined' && CFG.WORLD && CFG.WORLD.GRAVITY) || 1.30;
+let targetGravity = (typeof CFG !== 'undefined' && CFG.WORLD && CFG.WORLD.GRAVITY) || 1.30;
 let stats = { distance: 0, coins: 0, score: 0, stuntScore: 0, fuel: 100 };
 let fuelWarnState = 0; // 0 = normal, 1 = low, 2 = empty
 let fuelSamples = [];
@@ -452,7 +454,13 @@ function resetWorld(full) {
   window.Cargame.clearInput();
 
   terrain.ensureAround(spawnX);
-  lastBiomeIndex = terrain.biomeAt(spawnX).index;
+  const initialBiome = terrain.biomeAt(spawnX);
+  lastBiomeIndex = initialBiome.index;
+  currentGravity = initialBiome.gravity != null ? initialBiome.gravity : CFG.WORLD.GRAVITY;
+  targetGravity = currentGravity;
+  if (engine && engine.gravity) {
+    engine.gravity.y = currentGravity;
+  }
   smoothedVx = 0;
   smoothedVy = 0;
   cam.x = spawnX;
@@ -641,6 +649,10 @@ function stepPhysics(state, dt) {
     }
     car.applySuspensionForces();
     updateNitro(sdt, state);
+    if (Math.abs(currentGravity - targetGravity) > 0.001) {
+      currentGravity += (targetGravity - currentGravity) * (1 - Math.exp(-sdt * 2.5));
+      if (engine && engine.gravity) engine.gravity.y = currentGravity;
+    }
     Engine.update(engine, STEP);
     car.updateTelemetry(sdt);
     if (state === 'playing' && Game.state === 'playing') {
@@ -1370,7 +1382,11 @@ function draw() {
     const biome = terrain.biomeAt(car.x);
     if (biome.index !== lastBiomeIndex) {
       lastBiomeIndex = biome.index;
-      Game.toast('ENTERING ' + biome.name);
+      targetGravity = biome.gravity != null ? biome.gravity : CFG.WORLD.GRAVITY;
+      const gNotice = biome.gravity && biome.gravity < 0.8
+        ? ' 🌙 LOW GRAVITY (' + biome.gravity.toFixed(2) + 'G)!'
+        : '';
+      Game.toast('ENTERING ' + biome.name + gNotice);
     }
     const kmh = car.speedKmh();
     Game.updateHUD({
@@ -2104,7 +2120,7 @@ function drawTrackDetails(left, right) {
         fill('rgba(60,35,24,0.25)');
         ellipse(1, 2, 5 + h * 5, 2 + h * 2);
       }
-    } else {
+    } else if (biome === 2) {
       if (h > 0.82) {
         fill('rgba(245,250,255,0.75)');
         ellipse(0, 1, 12 + h * 10, 4 + h * 4);
@@ -2113,6 +2129,19 @@ function drawTrackDetails(left, right) {
         ellipse(0, 1, 7 + h * 7, 4 + h * 3);
         fill('rgba(40,55,68,0.22)');
         ellipse(1, 3, 4 + h * 4, 2 + h * 2);
+      }
+    } else {
+      // Moon Valley (biome === 3): lunar dust, grey craters and regolith rocks
+      if (h > 0.75) {
+        fill('rgba(200, 205, 220, 0.55)');
+        ellipse(0, 1, 14 + h * 12, 4 + h * 4);
+        fill('rgba(30, 32, 45, 0.45)');
+        ellipse(0, 2, 8 + h * 6, 2.5 + h * 2);
+      } else {
+        fill('rgba(130, 136, 155, 0.40)');
+        ellipse(0, 1, 6 + h * 6, 3 + h * 3);
+        fill('rgba(20, 22, 32, 0.35)');
+        ellipse(1, 2, 4 + h * 4, 2);
       }
     }
     pop();
@@ -2333,6 +2362,9 @@ function drawParticles() {
     } else if (p.type === 'ash') {
       fill(150, 132, 116, 150 * k);
       circle(p.x, p.y, p.size);
+    } else if (p.type === 'star') {
+      fill(210, 230, 255, 200 * k);
+      circle(p.x, p.y, p.size);
     } else {
       fill(255, 232, 130, 230 * k);
       circle(p.x, p.y, p.size * k + 1);
@@ -2392,7 +2424,9 @@ function updateWeather(dt) {
     const zoom = Math.max(0.35, cam.zoom || 1);
     const x = cam.x + (Math.random() - 0.5) * (width / zoom + 240);
     const y = cam.y - (height / zoom) / 2 - Math.random() * 120;
-    if (biome === 2) {
+    if (biome === 3) {
+      writeParticle('star', x, y, (Math.random() - 0.5) * 0.1, 0.05 + Math.random() * 0.15, 0, 300 + Math.random() * 150, 1.2 + Math.random() * 1.8);
+    } else if (biome === 2) {
       writeParticle('snow', x, y, (Math.random() - 0.5) * 0.25, 0.25 + Math.random() * 0.35, 0, 260 + Math.random() * 120, 2.2 + Math.random() * 2.4);
     } else if (biome === 1) {
       writeParticle('ash', x, y, (Math.random() - 0.5) * 0.35, 0.35 + Math.random() * 0.45, 0, 220 + Math.random() * 120, 1.6 + Math.random() * 2.2);
