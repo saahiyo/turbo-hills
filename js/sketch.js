@@ -1416,10 +1416,16 @@ function draw() {
     if (biome.index !== lastBiomeIndex) {
       lastBiomeIndex = biome.index;
       targetGravity = biome.gravity != null ? biome.gravity : CFG.WORLD.GRAVITY;
-      const gNotice = biome.gravity && biome.gravity < 0.8
-        ? ' 🌙 LOW GRAVITY (' + biome.gravity.toFixed(2) + 'G)!'
-        : '';
-      Game.toast('ENTERING ' + biome.name + gNotice);
+      if (typeof Game !== 'undefined') {
+        if (typeof Game.showStageBanner === 'function') Game.showStageBanner(biome);
+        const gNotice = biome.gravity && biome.gravity < 0.8
+          ? ' 🌙 LOW GRAVITY (' + biome.gravity.toFixed(2) + 'G)!'
+          : '';
+        if (typeof Game.toast === 'function' && typeof Game.showStageBanner !== 'function') {
+          Game.toast('ENTERING ' + biome.name + gNotice);
+        }
+        if (Game.sound && typeof Game.sound.stunt === 'function') Game.sound.stunt();
+      }
     }
     const kmh = car.speedKmh();
     Game.updateHUD({

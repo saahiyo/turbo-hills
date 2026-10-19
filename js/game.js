@@ -1155,6 +1155,45 @@ const Game = {
     this._toastT = setTimeout(() => t.classList.add('hidden'), 1100);
   },
 
+  showStageBanner(biome) {
+    const el = document.getElementById('stage-banner');
+    const tagEl = document.getElementById('stage-banner-tag');
+    const titleEl = document.getElementById('stage-banner-title');
+    const subEl = document.getElementById('stage-banner-sub');
+    if (!el || !titleEl || !subEl) return;
+
+    const idx = (biome && biome.index != null) ? biome.index + 1 : 1;
+    const startM = biome && biome.start ? Math.round(biome.start / (CFG.WORLD ? CFG.WORLD.PX_PER_M : 60)) : 0;
+    if (tagEl) {
+      tagEl.textContent = `STAGE ${idx} · ${startM}M MILESTONE`;
+    }
+    titleEl.textContent = (biome && biome.name) ? biome.name : 'NEW STAGE';
+
+    const gVal = (biome && biome.gravity != null) ? biome.gravity : 1.3;
+    const gText = gVal < 0.8 ? `🌙 ${gVal.toFixed(2)}G LOW GRAVITY` : (gVal > 1.4 ? `⚡ ${gVal.toFixed(2)}G HEAVY GRAVITY` : '🌍 1.0G GRAVITY');
+    const mVal = (biome && biome.coinMultiplier != null) ? biome.coinMultiplier : 1.0;
+    const mText = mVal > 1.0 ? ` · 🪙 x${mVal} COINS` : '';
+    const fVal = (biome && biome.friction != null) ? biome.friction : 1.05;
+    const fText = fVal < 0.5 ? ' · ❄️ ICY SURFACE' : (fVal > 1.15 ? ' · 🛞 HIGH GRIP' : (fVal < 0.9 ? ' · 🏜️ LOOSE DIRT' : ''));
+
+    subEl.textContent = `${gText}${mText}${fText}`;
+
+    if (biome && biome.surfaceEdge && titleEl.style) {
+      titleEl.style.color = biome.surfaceEdge;
+      titleEl.style.textShadow = `0 0 16px ${biome.surfaceEdge}, 0 2px 4px #000`;
+    }
+
+    el.classList.remove('hidden');
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+    clearTimeout(this._stageBannerT);
+    this._stageBannerT = setTimeout(() => {
+      el.classList.add('hidden');
+      el.classList.remove('pop');
+    }, 3000);
+  },
+
   gameOver(reason, stats, detail) {
     if (this.state !== 'playing') return;
     this.state = 'crashing';

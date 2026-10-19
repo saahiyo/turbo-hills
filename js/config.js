@@ -30,6 +30,7 @@ const CFG = {
       {
         name: 'GREEN HILLS', start: 0,
         gravity: 1.30,
+        friction: 1.05, staticFriction: 1.4,
         coinMultiplier: 1.0,
         skyTop: '#5b93c9', skyBottom: '#f4ead0',
         dirt: '#8a5a33', dirtDeep: '#4e3421', surface: '#3f9e4d', surfaceEdge: '#b5e61d', surfaceDeep: '#1d6b31',
@@ -38,6 +39,7 @@ const CFG = {
       {
         name: 'RED CANYON', start: 22000,
         gravity: 1.30,
+        friction: 0.82, staticFriction: 1.10,
         coinMultiplier: 1.25,
         skyTop: '#dc8550', skyBottom: '#f6d6a2',
         dirt: '#87513a', dirtDeep: '#5d392e', surface: '#c77a45', surfaceEdge: '#f2b867', surfaceDeep: '#93491f',
@@ -46,6 +48,7 @@ const CFG = {
       {
         name: 'ALPINE PASS', start: 50000,
         gravity: 1.15,
+        friction: 0.32, staticFriction: 0.45,
         coinMultiplier: 1.5,
         skyTop: '#49678f', skyBottom: '#c7e3ef',
         dirt: '#566879', dirtDeep: '#3a4958', surface: '#859eaa', surfaceEdge: '#b7d9e3', surfaceDeep: '#4d6572',
@@ -54,6 +57,7 @@ const CFG = {
       {
         name: 'MOON VALLEY', start: 80000,
         gravity: 0.46,
+        friction: 1.25, staticFriction: 1.65,
         coinMultiplier: 1.95,
         skyTop: '#060814', skyBottom: '#181b2d',
         dirt: '#3a3d4d', dirtDeep: '#232533', surface: '#83889b', surfaceEdge: '#c0c5d6', surfaceDeep: '#52576b',

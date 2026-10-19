@@ -46,6 +46,10 @@ function check(name, condition, detail) {
   Game.state = 'menu';
   for (const fn of callbacks.values()) fn();
   check('restart clears delayed overlay timer', Game.overTimer === null && callbacks.size === 0 && Game.state === 'menu');
+  Game.showStageBanner({ name: 'MOON VALLEY', gravity: 0.46, coinMultiplier: 1.95, friction: 1.25 });
+  const bTitle = document.getElementById('stage-banner-title');
+  const bSub = document.getElementById('stage-banner-sub');
+  check('stage entrance banner displays biome telemetry', bTitle.textContent === 'MOON VALLEY' && bSub.textContent.includes('LOW GRAVITY') && bSub.textContent.includes('x1.95 COINS'), bTitle.textContent + ' | ' + bSub.textContent);
 }
 
 /* ---- keyboard and pickup behavior ---- */

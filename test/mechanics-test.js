@@ -99,4 +99,14 @@ function world() {
   failures += !check('airborne gas applies zero linear drive force', noForwardForceInAir, `fx=${car.driveForce.x} fy=${car.driveForce.y}`);
 }
 
+// Biome friction changes per stage (Alpine Pass ice vs Moon Valley grip)
+{
+  const { terrain } = world();
+  const greenFriction = terrain.frictionAt(100);
+  const alpineFriction = terrain.frictionAt(55000);
+  const moonFriction = terrain.frictionAt(85000);
+  const frictionSane = greenFriction > 1.0 && alpineFriction < 0.4 && moonFriction > 1.2;
+  failures += !check('biome friction reflects terrain conditions (snow vs moon)', frictionSane, `green=${greenFriction} alpine=${alpineFriction} moon=${moonFriction}`);
+}
+
 process.exit(failures ? 1 : 0);

@@ -484,6 +484,84 @@ html, body {
   100% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.92); }
 }
 
+/* ---------------- Cinematic Stage Entrance Banner ---------------- */
+.stage-banner {
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 26px 10px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.94) 0%, rgba(6, 9, 16, 0.96) 100%);
+  border: 2px solid #00e5ff;
+  border-radius: 12px;
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.35), 0 8px 30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+  z-index: 85;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.stage-banner-tag {
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  color: #38bdf8;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+}
+
+.stage-banner-title {
+  font-family: var(--font-arcade);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #ffffff;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px rgba(0, 229, 255, 0.8), 0 2px 4px #000;
+}
+
+.stage-banner-sub {
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: #fde047;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.stage-banner.pop {
+  animation: stage-banner-slide 3.0s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes stage-banner-slide {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-22px) scale(0.88);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1.04);
+  }
+  20% {
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px) scale(0.94);
+  }
+}
+
 /* ---------------- 16-BIT ARCADE PANELS & CABINET FRAMING ---------------- */
 
 .overlay {

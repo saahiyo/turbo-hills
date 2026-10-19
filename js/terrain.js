@@ -124,6 +124,11 @@ class Terrain {
     return { index, ...CFG.TERRAIN.BIOMES[index] };
   }
 
+  frictionAt(x) {
+    const b = this.biomeAt(x);
+    return b.friction != null ? b.friction : CFG.TERRAIN.FRICTION;
+  }
+
   pointX(i) { return i * this.S; }
 
   chunkIndexForX(x) {
@@ -165,12 +170,15 @@ class Terrain {
       const TH = CFG.TERRAIN.THICKNESS;
       const cx = (x1 + x2) / 2 + nx * TH / 2;
       const cy = (y1 + y2) / 2 + ny * TH / 2;
+      const b = this.biomeAt(cx);
+      const segFriction = b.friction != null ? b.friction : CFG.TERRAIN.FRICTION;
+      const segStaticFriction = b.staticFriction != null ? b.staticFriction : CFG.TERRAIN.STATIC_FRICTION;
       const seg = M.Bodies.rectangle(cx, cy, len + 1, TH, {
         isStatic: true,
         angle: angle,
         chamfer: { radius: 1 },
-        friction: CFG.TERRAIN.FRICTION,
-        frictionStatic: CFG.TERRAIN.STATIC_FRICTION,
+        friction: segFriction,
+        frictionStatic: segStaticFriction,
         restitution: 0,
         label: 'terrain',
       });
