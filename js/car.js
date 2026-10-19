@@ -63,22 +63,22 @@ class Car {
       collisionFilter: { group },
       label: 'wheel',
     };
-    const wheelY = c.WHEEL_Y - c.SUSPENSION.restLength;
-    this.wheelRear = M.Bodies.circle(x - c.WHEEL_X, y + wheelY, c.WHEEL_R, wopts);
-    this.wheelFront = M.Bodies.circle(x + c.WHEEL_X, y + wheelY, c.WHEEL_R, wopts);
-
     const suspensionLevel = (typeof Game !== 'undefined' && Game.upgrades) ? Game.upgrades.suspension : 0;
-    const stiffnessScale = 1 - suspensionLevel * 0.035;
-    const dampingScale = 1 + suspensionLevel * 0.045;
-    const stiffness = c.SUSPENSION.stiffness * stiffnessScale;
-    const damping = c.SUSPENSION.damping * dampingScale;
+    const stiffness = c.SUSPENSION.stiffness * (1 + suspensionLevel * 0.08);
+    const damping = c.SUSPENSION.damping * (1 + suspensionLevel * 0.12);
+    const restLength = c.SUSPENSION.restLength + suspensionLevel * 2.0;
+    const minLength = c.SUSPENSION.minLength;
+    const maxLength = c.SUSPENSION.maxLength + suspensionLevel * 3.0;
     this.suspension = {
       stiffness,
       damping,
-      restLength: c.SUSPENSION.restLength,
-      minLength: c.SUSPENSION.minLength,
-      maxLength: c.SUSPENSION.maxLength,
+      restLength,
+      minLength,
+      maxLength,
     };
+    const wheelY = c.WHEEL_Y - restLength;
+    this.wheelRear = M.Bodies.circle(x - c.WHEEL_X, y + wheelY, c.WHEEL_R, wopts);
+    this.wheelFront = M.Bodies.circle(x + c.WHEEL_X, y + wheelY, c.WHEEL_R, wopts);
     this.axles = [
       M.Constraint.create({
         bodyA: this.chassis,
@@ -86,7 +86,7 @@ class Car {
         bodyB: this.wheelRear,
         stiffness,
         damping,
-        length: c.SUSPENSION.restLength,
+        length: restLength,
       }),
       M.Constraint.create({
         bodyA: this.chassis,
@@ -94,7 +94,7 @@ class Car {
         bodyB: this.wheelFront,
         stiffness,
         damping,
-        length: c.SUSPENSION.restLength,
+        length: restLength,
       }),
     ];
 
@@ -124,8 +124,8 @@ class Car {
     this.driveForce = { x: 0, y: 0 };
     this.driveVelocity = { x: 0, y: 0 };
     this.suspensionState = {
-      rear: { travel: c.SUSPENSION.restLength, compression: 0, damperVelocity: 0, springForce: 0, impactOffset: 0, impactVelocity: 0, grounded: false, bottoming: false, lastLength: c.SUSPENSION.restLength },
-      front: { travel: c.SUSPENSION.restLength, compression: 0, damperVelocity: 0, springForce: 0, impactOffset: 0, impactVelocity: 0, grounded: false, bottoming: false, lastLength: c.SUSPENSION.restLength },
+      rear: { travel: this.suspension.restLength, compression: 0, damperVelocity: 0, springForce: 0, impactOffset: 0, impactVelocity: 0, grounded: false, bottoming: false, lastLength: this.suspension.restLength },
+      front: { travel: this.suspension.restLength, compression: 0, damperVelocity: 0, springForce: 0, impactOffset: 0, impactVelocity: 0, grounded: false, bottoming: false, lastLength: this.suspension.restLength },
     };
     this.suspensionState.left = this.suspensionState.rear;
     this.suspensionState.right = this.suspensionState.front;
@@ -203,11 +203,13 @@ class Car {
     const front = this.suspensionState.front;
     const primary = wheel === this.wheelRear ? rear : front;
     const secondary = primary === rear ? front : rear;
-    const compression = clamp(severity, 0, 1) * 3.2;
+    const suspLevel = (typeof Game !== 'undefined' && Game.upgrades) ? Game.upgrades.suspension : 0;
+    const absorb = 1 - suspLevel * 0.08;
+    const compression = clamp(severity, 0, 1) * 3.2 * absorb;
     primary.impactOffset = Math.min(primary.impactOffset, -compression);
-    primary.impactVelocity -= severity * 2.2;
+    primary.impactVelocity -= severity * 2.2 * absorb;
     secondary.impactOffset = Math.min(secondary.impactOffset, -compression * 0.65);
-    secondary.impactVelocity -= severity * 1.4;
+    secondary.impactVelocity -= severity * 1.4 * absorb;
   }
 
   updateTelemetry(dt) {

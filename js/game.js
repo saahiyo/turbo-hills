@@ -767,7 +767,15 @@ const Game = {
     this.saveProgress();
     this.updateWallet();
     this.renderGarage();
+    this.rebuildWorld();
     Game.sound.upgrade();
+    if (key === 'suspension') {
+      this.toast(`SPRINGS UPGRADED: LVL ${this.upgrades[key]}! 🛞`);
+    } else if (key === 'engine') {
+      this.toast(`ENGINE TUNED: LVL ${this.upgrades[key]}! ⚡`);
+    } else if (key === 'tank') {
+      this.toast(`FUEL TANK EXPANDED: LVL ${this.upgrades[key]}! ⛽`);
+    }
   },
 
   renderGarage() {
@@ -887,15 +895,31 @@ const Game = {
 
     // Render upgrade cards
     const rows = [
-      ['engine', 'engine-level', 'engine-pips', 'buy-engine', 'Drive torque'],
-      ['tank', 'tank-level', 'tank-pips', 'buy-tank', 'Starting fuel'],
-      ['suspension', 'suspension-level', 'suspension-pips', 'buy-suspension', 'Landing comfort'],
+      ['engine', 'engine-level', 'engine-pips', 'buy-engine', [
+        'Stock torque',
+        '+12% climb torque',
+        '+24% climb torque',
+        'MAXED · +36% climb torque',
+      ]],
+      ['tank', 'tank-level', 'tank-pips', 'buy-tank', [
+        '100L tank (~25s pedal)',
+        '120L capacity (+5s range)',
+        '140L capacity (+10s range)',
+        'MAXED · 160L capacity (+15s range)',
+      ]],
+      ['suspension', 'suspension-level', 'suspension-pips', 'buy-suspension', [
+        'Stock springs & ride height',
+        '+2mm height · +12% damping',
+        '+4mm height · +24% damping',
+        'MAXED · +6mm height · +36% damping',
+      ]],
     ];
-    for (const [key, levelId, pipsId, buttonId, benefit] of rows) {
+    for (const [key, levelId, pipsId, buttonId, descriptions] of rows) {
       const level = this.upgrades[key];
       const cost = this.upgradeCosts[key][level];
+      const desc = descriptions[level] || descriptions[descriptions.length - 1];
       const levelEl = document.getElementById(levelId);
-      if (levelEl) levelEl.textContent = `LEVEL ${level} / 3 · ${benefit}`;
+      if (levelEl) levelEl.textContent = `LEVEL ${level} / 3 · ${desc}`;
       const pipsEl = document.getElementById(pipsId);
       if (pipsEl) Array.from(pipsEl.children).forEach((pip, i) => pip.classList.toggle('on', i < level));
       const button = document.getElementById(buttonId);

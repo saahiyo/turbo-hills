@@ -109,4 +109,24 @@ function world() {
   failures += !check('biome friction reflects terrain conditions (snow vs moon)', frictionSane, `green=${greenFriction} alpine=${alpineFriction} moon=${moonFriction}`);
 }
 
+// Suspension upgrade levels increase ride height, spring stiffness, and damping
+{
+  global.Game = { upgrades: { suspension: 0 } };
+  const baseWorld = world();
+  const baseRest = baseWorld.car.suspension.restLength;
+  const baseStiff = baseWorld.car.suspension.stiffness;
+  const baseDamp = baseWorld.car.suspension.damping;
+
+  global.Game = { upgrades: { suspension: 3 } };
+  const upWorld = world();
+  const upRest = upWorld.car.suspension.restLength;
+  const upStiff = upWorld.car.suspension.stiffness;
+  const upDamp = upWorld.car.suspension.damping;
+  delete global.Game;
+
+  const suspUpgraded = upRest > baseRest && upStiff > baseStiff && upDamp > baseDamp;
+  failures += !check('suspension upgrade mutates springs, damping, and ride height',
+    suspUpgraded, `rest=${baseRest}->${upRest} stiff=${baseStiff.toFixed(3)}->${upStiff.toFixed(3)} damp=${baseDamp.toFixed(3)}->${upDamp.toFixed(3)}`);
+}
+
 process.exit(failures ? 1 : 0);
