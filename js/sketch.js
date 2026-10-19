@@ -554,21 +554,63 @@ function checkCollectibleCollisions() {
     let py = b.plugin.baseY != null ? b.plugin.baseY : b.position.y;
     const pr = (b.label === 'fuel' ? CFG.COLLECT.FUEL_R : (b.label === 'gem' ? ((CFG.COLLECT && CFG.COLLECT.GEM_R) || 14) : CFG.COLLECT.COIN_R)) + 6;
 
-    // Coin & Gem magnet attraction field (HCR feel: pulls nearby coins/gems into car path)
+    // Coin & Gem magnet attraction field with Bézier Curve Trajectory & Nitro Vacuum (HCR feel)
     if (b.label === 'coin' || b.label === 'gem') {
-      const magR = (CFG.COLLECT && CFG.COLLECT.MAGNET_RADIUS) || 95;
-      const magSpeed = (CFG.COLLECT && CFG.COLLECT.MAGNET_SPEED) || 5.5;
-      const dmx = carX - px;
-      const dmy = (carY - 10) - py;
+      const isBoosting = typeof nitro !== 'undefined' && nitro && nitro.active;
+      const baseR = (CFG.COLLECT && CFG.COLLECT.MAGNET_RADIUS) || 100;
+      // Nitro vacuum expansion: +75% attract radius while boosting
+      const magR = baseR * (isBoosting ? 1.75 : 1.0);
+      const velX = (car.chassis && car.chassis.velocity ? car.chassis.velocity.x : (car.vx || 0));
+      const velY = (car.chassis && car.chassis.velocity ? car.chassis.velocity.y : (car.vy || 0));
+      // Dynamic lead target: aim ahead of car proportional to forward speed so high-speed runs don't outrun coins
+      const leadX = carX + velX * 3.5;
+      const leadY = (carY - 12) + velY * 2.0;
+
+      const dmx = leadX - px;
+      const dmy = leadY - py;
       const d2 = dmx * dmx + dmy * dmy;
-      if (d2 < magR * magR) {
-        const dist = Math.sqrt(d2);
-        if (dist > 1) {
-          const pull = (1 - dist / magR) * magSpeed;
-          px += (dmx / dist) * pull;
-          py += (dmy / dist) * pull;
-          if (b.plugin.baseY != null) b.plugin.baseY = py;
-          Matter.Body.setPosition(b, { x: px, y: py });
+
+      if (!b.plugin.flight && d2 < magR * magR) {
+        // Initiate Bézier curve flight
+        b.plugin.flight = true;
+        b.plugin.flightT = 0;
+        b.plugin.startX = px;
+        b.plugin.startY = py;
+        // Control point: mid-flight arch upwards
+        b.plugin.ctrlX = (px + leadX) * 0.5;
+        b.plugin.ctrlY = Math.min(py, leadY) - 35 - Math.min(45, Math.abs(leadX - px) * 0.2);
+        b.plugin.trail = [];
+      }
+
+      if (b.plugin.flight) {
+        // Advance parametric curve progress: faster homing when nitro boosting
+        const stepT = (isBoosting ? 0.055 : 0.038);
+        b.plugin.flightT = Math.min(1.0, (b.plugin.flightT || 0) + stepT);
+        const t = b.plugin.flightT;
+        const u = 1 - t;
+
+        // Dynamic Quadratic Bézier: (1-t)^2 * P0 + 2(1-t)t * P1 + t^2 * P2
+        const sX = b.plugin.startX;
+        const sY = b.plugin.startY;
+        const cX = b.plugin.ctrlX;
+        const cY = b.plugin.ctrlY;
+
+        px = u * u * sX + 2 * u * t * cX + t * t * leadX;
+        py = u * u * sY + 2 * u * t * cY + t * t * leadY;
+
+        // Record streak history for luminous comet trail rendering
+        if (!b.plugin.trail) b.plugin.trail = [];
+        b.plugin.trail.push({ x: px, y: py });
+        if (b.plugin.trail.length > 6) b.plugin.trail.shift();
+
+        if (b.plugin.baseY != null) b.plugin.baseY = py;
+        Matter.Body.setPosition(b, { x: px, y: py });
+
+        // If curve completed or coin reached close proximity, collect immediately
+        const distToCar = Math.hypot(px - carX, py - carY);
+        if (t >= 0.94 || distToCar < 32) {
+          collectPickup(b);
+          continue;
         }
       }
     }
@@ -2310,8 +2352,29 @@ function drawCollectibles() {
   if (sheetReady) drawingContext.imageSmoothingEnabled = false;
   for (const b of terrain.activeCollectibles()) {
     const pl = b.plugin;
-    const bob = Math.sin(t * 3.5 + pl.phase) * 5;
+    const bob = pl.flight ? 0 : Math.sin(t * 3.5 + pl.phase) * 5;
     const x = b.position.x, y = (pl.baseY != null ? pl.baseY : b.position.y) + bob;
+
+    // Luminous Bézier flight trail (HCR vacuum streak feel)
+    if (pl.flight && pl.trail && pl.trail.length > 1) {
+      push();
+      const isGem = pl.type === 'gem';
+      drawingContext.save();
+      drawingContext.shadowBlur = isGem ? 12 : 10;
+      drawingContext.shadowColor = isGem ? '#00e5ff' : '#facc15';
+      noFill();
+      for (let i = 1; i < pl.trail.length; i++) {
+        const pA = pl.trail[i - 1];
+        const pB = pl.trail[i];
+        const alphaRatio = i / pl.trail.length;
+        strokeWeight(alphaRatio * (isGem ? 4.5 : 3.5));
+        stroke(isGem ? `rgba(0, 229, 255, ${0.15 + alphaRatio * 0.7})` : `rgba(250, 204, 21, ${0.15 + alphaRatio * 0.7})`);
+        line(pA.x, pA.y, pB.x, pB.y);
+      }
+      drawingContext.restore();
+      pop();
+    }
+
     if (pl.type === 'gem') {
       push();
       translate(x, y);

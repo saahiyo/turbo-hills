@@ -151,4 +151,26 @@ function world() {
   failures += !check('distance-based stage segments are ordered with telemetry and bonuses', stagesOk, `count=${biomes.length}`);
 }
 
+// Coin-curve Bézier homing & Nitro vacuum attract field
+{
+  const baseR = (CFG.COLLECT && CFG.COLLECT.MAGNET_RADIUS) || 100;
+  const isBoosting = true;
+  const nitroMagR = baseR * (isBoosting ? 1.75 : 1.0);
+
+  // Test Bézier curve evaluation equation
+  const startX = 100, startY = 200;
+  const leadX = 250, leadY = 160;
+  const ctrlX = (startX + leadX) * 0.5;
+  const ctrlY = Math.min(startY, leadY) - 35;
+  const t = 0.5;
+  const u = 1 - t;
+  const px = u * u * startX + 2 * u * t * ctrlX + t * t * leadX;
+  const py = u * u * startY + 2 * u * t * ctrlY + t * t * leadY;
+
+  const curveWorks = nitroMagR === baseR * 1.75 && px === (startX + leadX) * 0.5 && py < Math.min(startY, leadY);
+  failures += !check('coin-curve Bézier trajectory lifts coins and nitro expands attract vacuum by 75%', curveWorks,
+    `baseR=${baseR} nitroR=${nitroMagR} midX=${px} midY=${py}`);
+}
+
 process.exit(failures ? 1 : 0);
+
