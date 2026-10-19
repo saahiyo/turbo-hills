@@ -129,4 +129,15 @@ function world() {
     suspUpgraded, `rest=${baseRest}->${upRest} stiff=${baseStiff.toFixed(3)}->${upStiff.toFixed(3)} damp=${baseDamp.toFixed(3)}->${upDamp.toFixed(3)}`);
 }
 
+// Gems spawn along the terrain course
+{
+  const w = world();
+  w.terrain.ensureAround(5000);
+  let gemCount = 0;
+  for (const b of w.terrain.activeCollectibles()) {
+    if (b.label === 'gem') gemCount++;
+  }
+  failures += !check('rare gems spawn along terrain course', gemCount > 0, `gems=${gemCount}`);
+}
+
 process.exit(failures ? 1 : 0);

@@ -64,8 +64,13 @@
             <span id="hud-coins" class="hcr-stat-val">0</span>
           </div>
 
-          <div class="hcr-stat-pill score" role="status">
+          <div class="hcr-stat-pill gems" role="status">
             <span class="hcr-gem-icon">💎</span>
+            <span id="hud-gems" class="hcr-stat-val">0</span>
+          </div>
+
+          <div class="hcr-stat-pill score" role="status">
+            <span class="hcr-score-icon">★</span>
             <span id="hud-score" class="hcr-stat-val">0</span>
           </div>
         </div>
@@ -189,8 +194,8 @@
         <p class="tagline">Find your line. Chase the horizon. Bring it home.</p>
        <div class="record-strip" role="status" aria-label="Personal best score"><span>PERSONAL BEST</span><strong><b id="menu-best">0</b> <small>POINTS</small></strong></div>
         <button id="btn-start" class="btn primary">▶ PLAY</button>
-        <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> TOKENS</button>
-        <p class="fine-print">Collect tokens · refuel at the trail · keep your wheels down</p>
+        <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> 🪙 · <span id="menu-gems">0</span> 💎</button>
+        <p class="fine-print">Collect tokens & gems · refuel at the trail · keep your wheels down</p>
       </div>
     </div>
 
@@ -205,6 +210,7 @@
           </div>
           <div class="garage-top-stats">
             <div class="wallet-badge"><span class="wallet-icon">🪙</span> <strong id="garage-wallet">0</strong> <small>COINS</small></div>
+            <div class="wallet-badge gems-badge"><span class="wallet-icon">💎</span> <strong id="garage-gems">0</strong> <small>GEMS</small></div>
           </div>
           <div class="garage-top-actions">
             <button id="btn-garage-back" class="btn ghost btn-sm">◀ MENU</button>
@@ -384,6 +390,7 @@
          <div class="stats" role="group" aria-label="Race results">
           <div class="stat"><span class="stat-label">Distance</span><span id="over-distance" class="stat-value">0 m</span></div>
           <div class="stat"><span class="stat-label">Coins</span><span id="over-coins" class="stat-value">0</span></div>
+          <div class="stat"><span class="stat-label">Gems</span><span id="over-gems" class="stat-value">0 💎</span></div>
           <div class="stat"><span class="stat-label">Score</span><span id="over-score" class="stat-value">0</span></div>
           <div class="stat best"><span class="stat-label">Best</span><span id="over-best" class="stat-value">0</span></div>
           <div class="stat combo-stat"><span class="stat-label">Best combo</span><span id="over-combo" class="stat-value">x1.0</span></div>

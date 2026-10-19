@@ -495,6 +495,7 @@ const Game = {
   sound: new SoundFX(),
   best: 0,
   wallet: 0,
+  gems: 0,
   upgrades: { engine: 0, tank: 0, suspension: 0 },
   upgradeCosts: { engine: [35, 75, 140], tank: [30, 65, 120], suspension: [40, 80, 150] },
   unlockedVehicles: ['climber'],
@@ -628,6 +629,7 @@ const Game = {
     try { data = JSON.parse(raw || '{}'); } catch (e) { return; }
     if (!data || typeof data !== 'object') return;
     this.wallet = Math.max(0, Math.floor(Number(data.wallet) || 0));
+    this.gems = Math.max(0, Math.floor(Number(data.gems) || 0));
     for (const key of Object.keys(this.upgrades)) {
       this.upgrades[key] = clamp(Math.floor(Number(data.upgrades && data.upgrades[key]) || 0), 0, 3);
     }
@@ -717,18 +719,35 @@ const Game = {
       Game.sound.click();
       this.toast(`PAINT: ${skin.name.toUpperCase()}`);
     } else {
-      if (this.wallet >= skin.cost) {
-        this.wallet -= skin.cost;
-        this.unlockedMonsterSkins.push(skinId);
-        this.selectedMonsterSkin = skinId;
-        this.saveProgress();
-        this.updateWallet();
-        this.renderGarage();
-        this.rebuildWorld();
-        Game.sound.upgrade();
-        this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 🎨`);
+      const isGem = skin.currency === 'gem';
+      if (isGem) {
+        if (this.gems >= skin.cost) {
+          this.gems -= skin.cost;
+          this.unlockedMonsterSkins.push(skinId);
+          this.selectedMonsterSkin = skinId;
+          this.saveProgress();
+          this.updateWallet();
+          this.renderGarage();
+          this.rebuildWorld();
+          Game.sound.upgrade();
+          this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 💎`);
+        } else {
+          this.toast(`NEED ${skin.cost} 💎 FOR THIS PAINT`);
+        }
       } else {
-        this.toast(`NEED ${skin.cost} 🪙 FOR THIS PAINT`);
+        if (this.wallet >= skin.cost) {
+          this.wallet -= skin.cost;
+          this.unlockedMonsterSkins.push(skinId);
+          this.selectedMonsterSkin = skinId;
+          this.saveProgress();
+          this.updateWallet();
+          this.renderGarage();
+          this.rebuildWorld();
+          Game.sound.upgrade();
+          this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 🎨`);
+        } else {
+          this.toast(`NEED ${skin.cost} 🪙 FOR THIS PAINT`);
+        }
       }
     }
   },
@@ -738,6 +757,7 @@ const Game = {
     try {
       localStorage.setItem('turbohills_save_v1', JSON.stringify({
         wallet: this.wallet,
+        gems: this.gems,
         upgrades: this.upgrades,
         unlockedVehicles: this.unlockedVehicles,
         selectedVehicle: this.selectedVehicle,
@@ -749,11 +769,20 @@ const Game = {
 
   updateWallet() {
     this.setText('menu-wallet', this.wallet);
+    this.setText('menu-gems', this.gems);
     this.setText('garage-wallet', this.wallet);
+    this.setText('garage-gems', this.gems);
+    this.setText('hud-gems', this.gems);
   },
 
   collectCoin() {
     this.wallet++;
+    this.markSaveDirty();
+    this.updateWallet();
+  },
+
+  collectGem(amount = 1) {
+    this.gems += (amount || 1);
     this.markSaveDirty();
     this.updateWallet();
   },
@@ -884,7 +913,8 @@ const Game = {
         btn.type = 'button';
         btn.className = 'skin-swatch' + (isActive ? ' active' : '') + (!isUnlocked ? ' locked' : '');
         btn.style.backgroundColor = skin.color;
-        btn.title = `${skin.name} ${isUnlocked ? '(Unlocked)' : `(${skin.cost} 🪙)`}`;
+        const curSymbol = skin.currency === 'gem' ? '💎' : '🪙';
+        btn.title = `${skin.name} ${isUnlocked ? '(Unlocked)' : `(${skin.cost} ${curSymbol})`}`;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           this.selectMonsterSkin(skin.id);
@@ -1077,6 +1107,7 @@ const Game = {
     this.setText('hud-distance', dist);
     if (this.hudCache['hud-coins'] !== d.coins) this.popChip('.hud-group .hud-chip:nth-child(2)');
     this.setText('hud-coins', d.coins);
+    if (d.gems != null) this.setText('hud-gems', d.gems);
     if (this.hudCache['hud-score'] !== d.score) this.popChip('.hud-chip.score');
     this.setText('hud-score', d.score);
     if (d.biome) this.setText('hud-biome', d.biome);
@@ -1238,6 +1269,8 @@ const Game = {
     }
     document.getElementById('over-distance').textContent = Math.floor(stats.distance) + ' m';
     document.getElementById('over-coins').textContent = stats.coins;
+    const overGemsEl = document.getElementById('over-gems');
+    if (overGemsEl) overGemsEl.textContent = (stats.gems || 0) + ' 💎';
     document.getElementById('over-score').textContent = stats.score;
 
     const isBest = stats.score > this.best;

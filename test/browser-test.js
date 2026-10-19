@@ -90,6 +90,12 @@ function check(name, condition, detail) {
         const coin = { label: 'coin', plugin: {}, position: { x, y: 2 } };
         onCollisions({ pairs: [{ bodyA: chassis, bodyB: coin }] });
       },
+      collideGem(x = 1) {
+        const chassis = { label: 'chassis' };
+        const gem = { label: 'gem', plugin: {}, position: { x, y: 2 } };
+        onCollisions({ pairs: [{ bodyA: chassis, bodyB: gem }] });
+      },
+      getGems() { return stats.gems; },
       clearInput() {
         window.Cargame.clearInput();
         return { touch: { ...window.Cargame.touch }, input: { ...input } };
@@ -249,6 +255,10 @@ function check(name, condition, detail) {
   });
   api.collideCoin(85000);
   check('Moon Valley coin collection awards 1.95x multiplier', toasts.some(t => t.includes('x1.95')), toasts.find(t => t.includes('x1.95')));
+
+  toasts.length = 0;
+  api.collideGem();
+  check('gem collection awards 1 gem and triggers toast', api.getGems() === 1 && toasts.some(t => t.includes('GEM')), toasts.find(t => t.includes('GEM')));
 }
 
 {
@@ -349,7 +359,7 @@ function check(name, condition, detail) {
     JSON.stringify(g.vehicleIds()) === JSON.stringify(allVehicles) && JSON.stringify(g.skinIds()) === JSON.stringify(allSkins));
 
   g.loadProgress(JSON.stringify({
-    wallet: 12, unlockedVehicles: allVehicles, selectedVehicle: 'moto',
+    wallet: 12, gems: 8, unlockedVehicles: allVehicles, selectedVehicle: 'moto',
     unlockedMonsterSkins: allSkins, selectedMonsterSkin: 'gold',
     upgrades: { engine: 2, tank: 1, suspension: 3 },
   }));
@@ -357,7 +367,7 @@ function check(name, condition, detail) {
   check('save/load keeps every purchasable skin', lostSkins.length === 0, lostSkins.length ? 'lost: ' + lostSkins.join(',') : 'count=' + allSkins.length);
   check('save/load keeps every vehicle and the selection', allVehicles.every((id) => g.unlockedVehicles.includes(id)) && g.selectedVehicle === 'moto');
   check('save/load keeps a premium selected skin', g.selectedMonsterSkin === 'gold', g.selectedMonsterSkin);
-  check('save/load restores wallet and upgrades', g.wallet === 12 && g.upgrades.engine === 2 && g.upgrades.tank === 1 && g.upgrades.suspension === 3);
+  check('save/load restores wallet, gems, and upgrades', g.wallet === 12 && g.gems === 8 && g.upgrades.engine === 2 && g.upgrades.tank === 1 && g.upgrades.suspension === 3);
 
   g = makeGame();
   g.loadProgress(JSON.stringify({ unlockedVehicles: ['bogus'], unlockedMonsterSkins: ['bogus'], selectedVehicle: 'bogus' }));
@@ -371,9 +381,10 @@ function check(name, condition, detail) {
   g = makeGame();
   writes = [];
   for (let i = 0; i < 50; i++) g.collectCoin();
-  check('collecting coins does not touch storage', writes.length === 0, writes.length + ' writes');
+  for (let i = 0; i < 5; i++) g.collectGem();
+  check('collecting coins and gems does not touch storage before flush', writes.length === 0, writes.length + ' writes');
   g.flushSave();
-  check('flushSave writes once with the full wallet', writes.length === 1 && JSON.parse(writes[0][1]).wallet === 50, writes.length + ' writes');
+  check('flushSave writes once with full wallet and gems', writes.length === 1 && JSON.parse(writes[0][1]).wallet === 50 && JSON.parse(writes[0][1]).gems === 5, writes.length + ' writes');
   g.flushSave();
   check('flushSave is a no-op when nothing changed', writes.length === 1);
 

@@ -215,13 +215,23 @@ class Terrain {
       }
     }
 
+    // Rare Gem spawn cadence: gleaming emerald/diamond high in the air above jumps
+    // (Every 4 chunks starting at chunk 2, ~480m apart, HCR gem placement)
+    if (index >= 2 && index % 4 === 2 && hash1(index * 7.9 + this.seed) < 0.85) {
+      const gx = index * chunkW + chunkW * 0.55;
+      const id = `${index}_gem`;
+      if (!this.collected.has(id)) {
+        collectibles.push(this._makePickup(gx, this.heightAt(gx) - 95, 'gem', id));
+      }
+    }
+
     const all = bodies.concat(collectibles);
     M.Composite.add(this.world, all);
     this.chunks.set(index, { bodies, collectibles });
   }
 
   _makePickup(x, y, type, id) {
-    const r = type === 'coin' ? CFG.COLLECT.COIN_R : CFG.COLLECT.FUEL_R;
+    const r = type === 'coin' ? CFG.COLLECT.COIN_R : (type === 'gem' ? (CFG.COLLECT.GEM_R || 14) : CFG.COLLECT.FUEL_R);
     const body = M.Bodies.circle(x, y, r + 4, {
       isStatic: true,
       isSensor: true,

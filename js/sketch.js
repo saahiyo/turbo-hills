@@ -20,7 +20,7 @@ let runSeed = 1;
 let lastBiomeIndex = -1;
 let currentGravity = (typeof CFG !== 'undefined' && CFG.WORLD && CFG.WORLD.GRAVITY) || 1.30;
 let targetGravity = (typeof CFG !== 'undefined' && CFG.WORLD && CFG.WORLD.GRAVITY) || 1.30;
-let stats = { distance: 0, coins: 0, score: 0, stuntScore: 0, fuel: 100 };
+let stats = { distance: 0, coins: 0, gems: 0, score: 0, stuntScore: 0, fuel: 100 };
 let fuelWarnState = 0; // 0 = normal, 1 = low, 2 = empty
 let fuelSamples = [];
 let fuelDrainRate = 0;
@@ -416,7 +416,7 @@ function resetWorld(full) {
   });
   Composite.add(world, startWall);
 
-  stats = { distance: 0, coins: 0, score: 0, stuntScore: 0, fuel: maxFuel() };
+  stats = { distance: 0, coins: 0, gems: 0, score: 0, stuntScore: 0, fuel: maxFuel() };
   fuelWarnState = 0;
   fuelSamples = [];
   fuelDrainRate = 0;
@@ -490,7 +490,20 @@ function collectPickup(other) {
     terrain.removeCollectible(other);
   }
   const pos = other.position || (other.plugin && other.plugin.baseY ? { x: other.position.x, y: other.plugin.baseY } : { x: car ? car.x : 0, y: car ? car.y : 0 });
-  if (other.label === 'coin') {
+  if (other.label === 'gem') {
+    stats.gems = (stats.gems || 0) + 1;
+    stats.score += ((CFG.COLLECT && CFG.COLLECT.GEM_SCORE) || 250);
+    nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + 15);
+    if (typeof Game !== 'undefined' && typeof Game.collectGem === 'function') {
+      Game.collectGem(1);
+    }
+    if (typeof Game !== 'undefined' && Game.sound) {
+      if (typeof Game.sound.upgrade === 'function') Game.sound.upgrade();
+      else if (typeof Game.sound.coin === 'function') Game.sound.coin();
+    }
+    if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 16);
+    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('💎 +1 RARE GEM! ✨');
+  } else if (other.label === 'coin') {
     const biome = terrain && typeof terrain.biomeAt === 'function' ? terrain.biomeAt(pos.x) : null;
     const mult = (biome && biome.coinMultiplier) || 1.0;
     const coinGain = Math.max(1, Math.round(1 * mult));
@@ -539,10 +552,10 @@ function checkCollectibleCollisions() {
     if (!b || !b.plugin || b.plugin.taken) continue;
     let px = b.position.x;
     let py = b.plugin.baseY != null ? b.plugin.baseY : b.position.y;
-    const pr = (b.label === 'fuel' ? CFG.COLLECT.FUEL_R : CFG.COLLECT.COIN_R) + 6;
+    const pr = (b.label === 'fuel' ? CFG.COLLECT.FUEL_R : (b.label === 'gem' ? ((CFG.COLLECT && CFG.COLLECT.GEM_R) || 14) : CFG.COLLECT.COIN_R)) + 6;
 
-    // Coin magnet attraction field (HCR feel: pulls nearby coins into car path)
-    if (b.label === 'coin') {
+    // Coin & Gem magnet attraction field (HCR feel: pulls nearby coins/gems into car path)
+    if (b.label === 'coin' || b.label === 'gem') {
       const magR = (CFG.COLLECT && CFG.COLLECT.MAGNET_RADIUS) || 95;
       const magSpeed = (CFG.COLLECT && CFG.COLLECT.MAGNET_SPEED) || 5.5;
       const dmx = carX - px;
@@ -597,7 +610,7 @@ function onCollisions(evt) {
     const self = isCarPart(pair.bodyA) ? pair.bodyA : pair.bodyB;
     const other = self === pair.bodyA ? pair.bodyB : pair.bodyA;
 
-    if (other.label === 'coin' || other.label === 'fuel') {
+    if (other.label === 'coin' || other.label === 'gem' || other.label === 'fuel') {
       collectPickup(other);
       continue;
     }
@@ -709,9 +722,16 @@ function updateStunts(sdt) {
         combo.chain += 1;
         combo.mult = Math.min(ST.COMBO_MAX || 4, 1 + combo.chain * (ST.COMBO_STEP || 0.5));
         combo.best = Math.max(combo.best, combo.mult);
+        if (combo.mult >= 3.0 && !combo.gemAwarded) {
+          combo.gemAwarded = true;
+          stats.gems = (stats.gems || 0) + 1;
+          if (typeof Game !== 'undefined' && typeof Game.collectGem === 'function') Game.collectGem(1);
+          if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('💎 +1 BONUS GEM (3x STUNT COMBO)!');
+        }
       } else {
         combo.chain = 0;
         combo.mult = 1;
+        combo.gemAwarded = false;
       }
       combo.takeoffAngle = car.chassis.angle;
     }
@@ -1431,6 +1451,7 @@ function draw() {
     Game.updateHUD({
       distance: stats.distance,
       coins: stats.coins,
+      gems: stats.gems || 0,
       score: stats.score,
       biome: biome.name,
       fuel: stats.fuel,
@@ -2198,6 +2219,51 @@ function drawCollectibles() {
     const pl = b.plugin;
     const bob = Math.sin(t * 3.5 + pl.phase) * 5;
     const x = b.position.x, y = (pl.baseY != null ? pl.baseY : b.position.y) + bob;
+    if (pl.type === 'gem') {
+      push();
+      translate(x, y);
+      const pulse = 1 + Math.sin(t * 5 + pl.phase) * 0.12;
+      scale(pulse);
+      drawingContext.save();
+      drawingContext.shadowBlur = 14;
+      drawingContext.shadowColor = '#00e5ff';
+      // Faceted Diamond Gem body
+      stroke(255, 255, 255, 230);
+      strokeWeight(1.8);
+      fill(0, 229, 255);
+      beginShape();
+      vertex(-12, -4);
+      vertex(-6, -14);
+      vertex(6, -14);
+      vertex(12, -4);
+      vertex(0, 14);
+      closePath();
+      endShape();
+      // Inner facet table
+      fill(180, 245, 255, 210);
+      beginShape();
+      vertex(-6, -14);
+      vertex(6, -14);
+      vertex(4, -4);
+      vertex(-4, -4);
+      closePath();
+      endShape();
+      // Inner side facets
+      fill(0, 180, 216, 170);
+      beginShape();
+      vertex(-12, -4);
+      vertex(-4, -4);
+      vertex(0, 14);
+      closePath();
+      endShape();
+      // Sparkle gleam
+      noStroke();
+      fill(255, 255, 255, 240);
+      circle(-3, -8, 3.5);
+      drawingContext.restore();
+      pop();
+      continue;
+    }
     if (sheetReady && (pl.type === 'coin' || pl.type === 'fuel')) {
       if (pl.type === 'coin') {
         // Two-frame spin: wide star-front <-> thin edge, like a flipping coin.
