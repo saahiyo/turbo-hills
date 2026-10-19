@@ -2393,8 +2393,7 @@ function drawCollectibles() {
       vertex(6, -14);
       vertex(12, -4);
       vertex(0, 14);
-      closePath();
-      endShape();
+      endShape(CLOSE);
       // Inner facet table
       fill(180, 245, 255, 210);
       beginShape();
@@ -2402,16 +2401,14 @@ function drawCollectibles() {
       vertex(6, -14);
       vertex(4, -4);
       vertex(-4, -4);
-      closePath();
-      endShape();
+      endShape(CLOSE);
       // Inner side facets
       fill(0, 180, 216, 170);
       beginShape();
       vertex(-12, -4);
       vertex(-4, -4);
       vertex(0, 14);
-      closePath();
-      endShape();
+      endShape(CLOSE);
       // Sparkle gleam
       noStroke();
       fill(255, 255, 255, 240);
