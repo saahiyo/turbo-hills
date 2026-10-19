@@ -1219,8 +1219,9 @@ const Game = {
 
     const idx = (biome && biome.index != null) ? biome.index + 1 : 1;
     const startM = biome && biome.start ? Math.round(biome.start / (CFG.WORLD ? CFG.WORLD.PX_PER_M : 60)) : 0;
+    const stageIcon = (biome && biome.icon) ? `${biome.icon} ` : '🏁 ';
     if (tagEl) {
-      tagEl.textContent = `STAGE ${idx} · ${startM}M MILESTONE`;
+      tagEl.textContent = `${stageIcon}STAGE ${idx} · ${startM}M MILESTONE`;
     }
     titleEl.textContent = (biome && biome.name) ? biome.name : 'NEW STAGE';
 
@@ -1230,8 +1231,9 @@ const Game = {
     const mText = mVal > 1.0 ? ` · 🪙 x${mVal} COINS` : '';
     const fVal = (biome && biome.friction != null) ? biome.friction : 1.05;
     const fText = fVal < 0.5 ? ' · ❄️ ICY SURFACE' : (fVal > 1.15 ? ' · 🛞 HIGH GRIP' : (fVal < 0.9 ? ' · 🏜️ LOOSE DIRT' : ''));
+    const bText = (biome && biome.stageBonus > 0) ? ` · 🎁 +${biome.stageBonus} COIN BONUS` : '';
 
-    subEl.textContent = `${gText}${mText}${fText}`;
+    subEl.textContent = `${gText}${mText}${fText}${bText}`;
 
     if (biome && biome.surfaceEdge && titleEl.style) {
       titleEl.style.color = biome.surfaceEdge;

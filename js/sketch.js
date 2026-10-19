@@ -1434,26 +1434,43 @@ function draw() {
       Math.floor(stats.distance / CFG.SCORE.DIST_DIV) * CFG.SCORE.DIST_DIV + stats.stuntScore;
     const biome = terrain.biomeAt(car.x);
     if (biome.index !== lastBiomeIndex) {
+      const isInitial = lastBiomeIndex === -1;
       lastBiomeIndex = biome.index;
       targetGravity = biome.gravity != null ? biome.gravity : CFG.WORLD.GRAVITY;
       if (typeof Game !== 'undefined') {
         if (typeof Game.showStageBanner === 'function') Game.showStageBanner(biome);
-        const gNotice = biome.gravity && biome.gravity < 0.8
-          ? ' 🌙 LOW GRAVITY (' + biome.gravity.toFixed(2) + 'G)!'
-          : '';
-        if (typeof Game.toast === 'function' && typeof Game.showStageBanner !== 'function') {
-          Game.toast('ENTERING ' + biome.name + gNotice);
+        // Stage checkpoint clear bonus and refuel (Hill Climb Racing milestone reward)
+        if (!isInitial && biome.stageBonus > 0) {
+          stats.coins += biome.stageBonus;
+          if (typeof Game.collectCoin === 'function') {
+            for (let i = 0; i < biome.stageBonus; i++) Game.collectCoin();
+          }
+          stats.fuel = Math.min(maxFuel(), stats.fuel + 30);
+          nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + 25);
+          spawnSparkles(car.x, car.y - 35, 24);
+          if (typeof Game.toast === 'function') {
+            Game.toast(`🏁 STAGE ${biome.stage || (biome.index + 1)} CHECKPOINT: +${biome.stageBonus} 🪙 & REFUEL!`);
+          }
+        } else if (!isInitial && typeof Game.toast === 'function') {
+          Game.toast('ENTERING ' + biome.name);
         }
         if (Game.sound && typeof Game.sound.stunt === 'function') Game.sound.stunt();
       }
     }
     const kmh = car.speedKmh();
+    const curStage = biome.stage || (biome.index + 1);
+    const startM = biome.startMeters != null ? biome.startMeters : Math.round(biome.start / CFG.WORLD.PX_PER_M);
+    const endM = biome.endMeters != null ? biome.endMeters : (startM + 600);
+    const stageDist = Math.max(0, Math.floor(stats.distance - startM));
+    const stageLen = Math.max(1, endM - startM);
+    const biomeDisplay = `${biome.icon || '🏁'} STG ${curStage}: ${biome.name} [${stageDist}/${stageLen}m]`;
+
     Game.updateHUD({
       distance: stats.distance,
       coins: stats.coins,
       gems: stats.gems || 0,
       score: stats.score,
-      biome: biome.name,
+      biome: biomeDisplay,
       fuel: stats.fuel,
       fuelPercent: (stats.fuel / maxFuel()) * 100,
       fuelRate: fuelDrainRate,
@@ -2128,8 +2145,84 @@ function drawTerrain() {
   }
   // ---- 6c. biome-specific track details ----
   drawTrackDetails(left, right);
-  // ---- 6d. streamed sprite crust on top ----
+  // ---- 6d. distance-based stage entrance checkpoints ----
+  drawStageCheckpoints(left, right);
+  // ---- 6e. streamed sprite crust on top ----
   drawGroundSprites(count, bottom);
+}
+
+function drawStageCheckpoints(left, right) {
+  const biomes = (CFG.TERRAIN && CFG.TERRAIN.BIOMES) || [];
+  for (const b of biomes) {
+    if (!b.start || b.start <= 0) continue;
+    const gx = b.start;
+    if (gx < left - 180 || gx > right + 180) continue;
+    const gy = terrain.heightAt(gx);
+    const slope = terrain.slopeAt(gx, 12);
+
+    push();
+    translate(gx, gy + 2);
+    rotate(slope);
+
+    // Twin steel truss uprights: left (-48) and right (+48)
+    const towerH = 135;
+    const gantryY = -125;
+    stroke('#334155');
+    strokeWeight(3.5);
+    line(-48, 0, -48, -towerH);
+    line(48, 0, 48, -towerH);
+
+    // Cross truss bracing on uprights
+    stroke('#475569');
+    strokeWeight(1.5);
+    for (let y = -20; y >= -towerH + 15; y -= 24) {
+      line(-54, y, -42, y - 12);
+      line(-42, y, -54, y - 12);
+      line(42, y, 54, y - 12);
+      line(54, y, 42, y - 12);
+    }
+
+    // Overhead gantry billboard background
+    rectMode(CENTER);
+    noStroke();
+    fill('#090d16');
+    rect(0, gantryY, 120, 28, 4);
+    stroke(b.surfaceEdge || '#38bdf8');
+    strokeWeight(2);
+    rect(0, gantryY, 120, 28, 4);
+
+    // Checkered banner ribbon along bottom of gantry
+    const chkSize = 5;
+    noStroke();
+    for (let cx = -55; cx < 55; cx += chkSize * 2) {
+      fill(255);
+      rect(cx + chkSize / 2, gantryY + 11, chkSize, chkSize);
+      fill(20);
+      rect(cx + chkSize * 1.5, gantryY + 11, chkSize, chkSize);
+    }
+
+    // Overhead gantry text
+    fill(255);
+    textSize(9);
+    textAlign(CENTER, CENTER);
+    textStyle(BOLD);
+    const stageM = b.startMeters != null ? b.startMeters : Math.round(b.start / 50);
+    fill('#facc15');
+    text(`${b.icon || '🏁'} STAGE ${b.stage || 2} · ${stageM}M`, 0, gantryY - 4);
+    fill(b.surfaceEdge || '#ffffff');
+    textSize(7);
+    text(b.name, 0, gantryY + 4);
+
+    // Hazard strobe beacons on tower tips
+    const flash = (Math.sin(runTime * 10) + 1) / 2;
+    fill(flash > 0.4 ? '#f59e0b' : '#78350f');
+    stroke('#fbbf24');
+    strokeWeight(1);
+    circle(-48, -towerH - 3, 7);
+    circle(48, -towerH - 3, 7);
+
+    pop();
+  }
 }
 
 function drawTrackDetails(left, right) {

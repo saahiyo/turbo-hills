@@ -140,4 +140,15 @@ function world() {
   failures += !check('rare gems spawn along terrain course', gemCount > 0, `gems=${gemCount}`);
 }
 
+// Distance-based stage segments have ordered start meters, length, and bonuses
+{
+  const biomes = (CFG.TERRAIN && CFG.TERRAIN.BIOMES) || [];
+  const stagesOk = biomes.length >= 5 && biomes.every((b, i) => {
+    const hasFields = b.stage != null && b.startMeters != null && b.endMeters != null && b.icon && b.stageBonus != null;
+    const ordered = i === 0 || b.startMeters >= biomes[i - 1].endMeters || b.startMeters > biomes[i - 1].startMeters;
+    return hasFields && ordered;
+  });
+  failures += !check('distance-based stage segments are ordered with telemetry and bonuses', stagesOk, `count=${biomes.length}`);
+}
+
 process.exit(failures ? 1 : 0);
