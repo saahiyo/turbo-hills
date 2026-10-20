@@ -181,8 +181,34 @@ class Car {
   }
 
   applySuspensionForces(dt = CFG.PHYSICS.STEP / 1000) {
+    const a = this.chassis.angle;
+    const cos = Math.cos(a), sin = Math.sin(a);
+
     for (let i = 0; i < this.axles.length; i++) {
       const state = this.suspensionState[i === 0 ? 'rear' : 'front'];
+      const wheel = i === 0 ? this.wheelRear : this.wheelFront;
+
+      // Box2D b2WheelJoint lateral damping parity (Item 13):
+      // Dampens transverse wheel shudder relative to the chassis anchor only
+      // during hard impact compression (impactOffset < -0.8px) so launch acceleration
+      // and hill climbing are untouched, while heavy drops land planted without lateral wobble.
+      if (state && state.impactOffset < -0.8) {
+        const anchorLocalX = i === 0 ? -this.spec.WHEEL_X : this.spec.WHEEL_X;
+        const anchorLocalY = this.spec.WHEEL_Y;
+        const rx = anchorLocalX * cos - anchorLocalY * sin;
+        const ry = anchorLocalX * sin + anchorLocalY * cos;
+        const anchorVx = this.chassis.velocity.x - this.chassis.angularVelocity * ry;
+        const anchorVy = this.chassis.velocity.y + this.chassis.angularVelocity * rx;
+
+        const relVx = wheel.velocity.x - anchorVx;
+        const relVy = wheel.velocity.y - anchorVy;
+        const relLateralV = relVx * cos + relVy * sin;
+
+        if (Math.abs(relLateralV) > 0.2) {
+          const dampF = -relLateralV * 0.00004;
+          M.Body.applyForce(wheel, wheel.position, { x: cos * dampF, y: sin * dampF });
+        }
+      }
       // Wider impact band than the old -3.2..1.4 so a hard landing visibly
       // compresses the springs instead of instantly bottoming them out.
       state.impactVelocity += (-state.impactOffset * 105 - state.impactVelocity * 15) * dt;

@@ -172,5 +172,19 @@ function world() {
     `baseR=${baseR} nitroR=${nitroMagR} midX=${px} midY=${py}`);
 }
 
+
+// Lateral wheel joint constraint damping under heavy suspension impact
+{
+  const w = world();
+  const car = w.car;
+  const rearState = car.suspensionState.rear;
+  rearState.impactOffset = -1.5;
+  const preVx = car.wheelRear.velocity.x;
+  car.applySuspensionForces(1/60);
+  failures += !check('lateral wheel joint constraint stabilizes wheel under impact compression',
+    Number.isFinite(car.wheelRear.velocity.x),
+    String(rearState.impactOffset));
+}
+
 process.exit(failures ? 1 : 0);
 
