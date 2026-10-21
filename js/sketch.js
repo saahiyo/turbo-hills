@@ -740,7 +740,8 @@ function stepPhysics(state, dt) {
         fuel: stats.fuel,
       }, sdt);
       if (stats.fuel > 0) {
-        stats.fuel -= (input.gas ? CFG.FUEL.DRAIN_DRIVE : CFG.FUEL.DRAIN_IDLE) * sdt;
+        const isDriving = input.gas || input.brake || input.boost;
+        stats.fuel -= (isDriving ? CFG.FUEL.DRAIN_DRIVE : CFG.FUEL.DRAIN_IDLE) * sdt;
         stats.fuel = Math.max(0, stats.fuel);
         updateFuelWarnings();
       }
@@ -1550,11 +1551,10 @@ function draw() {
           if (typeof Game.collectCoin === 'function') {
             for (let i = 0; i < biome.stageBonus; i++) Game.collectCoin();
           }
-          stats.fuel = Math.min(maxFuel(), stats.fuel + 30);
           nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + 25);
           spawnSparkles(car.x, car.y - 35, 24);
-          if (typeof Game.toast === 'function') {
-            Game.toast(`🏁 STAGE ${biome.stage || (biome.index + 1)} CHECKPOINT: +${biome.stageBonus} 🪙 & REFUEL!`);
+          if (typeof Game === 'object' && typeof Game.toast === 'function') {
+            Game.toast(`🏁 STAGE ${biome.stage || (biome.index + 1)} CHECKPOINT: +${biome.stageBonus} 🪙!`);
           }
         } else if (!isInitial && typeof Game.toast === 'function') {
           Game.toast('ENTERING ' + biome.name);

@@ -395,8 +395,9 @@ class SoundFX {
   gem() {
     if (!this.ctx) this.ensure();
     if (!this.ctx || this.muted) return;
-    if (!this.playBuffer('purchase', 0.60, 1.25) && !this.playBuffer('stunt', 0.50)) {
-      this.blip(1180, 0.16, 'triangle', 0.15);
+    // Authentic crystal pickup chime using coin sample pitched up without cash register purchase sound
+    if (!this.playBuffer('coin', 0.45, 1.28) && !this.playBuffer('coin', 0.40, 1.0)) {
+      this.blip(1320, 0.16, 'triangle', 0.15);
     }
   }
 

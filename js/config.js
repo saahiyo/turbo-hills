@@ -372,8 +372,8 @@ const CFG = {
   FUEL: {
     START: 100,
     MAX: 100,
-    DRAIN_DRIVE: 4.0, // units burned per second at full throttle (~25s per tank)
-    DRAIN_IDLE: 0.55, // units burned per second while coasting or braking
+    DRAIN_DRIVE: 4.2, // units burned per second at full throttle (~25s per tank)
+    DRAIN_IDLE: 1.15, // units burned per second while coasting or braking
     CAN_AMOUNT: 20,   // units restored by one collected can
     TANK_PER_LEVEL: 20, // extra tank capacity per garage upgrade level
     STOP_TIME: 2.0,   // seconds stopped on an empty tank before 'OUT OF FUEL'
