@@ -754,6 +754,14 @@ function stepPhysics(state, dt) {
 
 function updateStunts(sdt) {
   if (car.dead || Game.state !== 'playing') return;
+  if (car.stuntJustCompleted === '360_LOOP') {
+    car.stuntJustCompleted = null;
+    awardStunt('360° LOOP! ⚡', 500, 5, '#00ffcc');
+    if (typeof spawnSparkles === 'function') {
+      spawnSparkles(car.x, car.y - 20, 25);
+    }
+  }
+
   const isAir = car.airborne();
   const ST = CFG.STUNTS || {};
   if (isAir) {
@@ -2230,6 +2238,8 @@ function drawTerrain() {
   drawStageCheckpoints(left, right);
   // ---- 6e. dynamic rope bridges (HCR BridgeBlock) ----
   drawBridges(left, right);
+  // ---- 6f. 360° Stunt Loops (HCR LoopBlock) ----
+  drawLoops(left, right);
   // ---- 6e. streamed sprite crust on top ----
   drawGroundSprites(count, bottom);
 }
@@ -2290,6 +2300,124 @@ function drawBridges(left, right) {
       circle(8, 0, 2);
       pop();
     }
+    pop();
+  }
+}
+
+
+function drawLoops(left, right) {
+  if (!terrain || !terrain.loops) return;
+  for (const loop of terrain.loops.values()) {
+    if (loop.endX < left - 180 || loop.startX > right + 180) continue;
+    const xc = loop.xc;
+    const yc = loop.yc;
+    const R = loop.radius;
+    const time = typeof effectTime !== 'undefined' ? effectTime : (millis() / 1000);
+
+    push();
+    // 1. Concrete & heavy steel foundation pillars anchored into ground
+    stroke('#1e293b');
+    strokeWeight(6);
+    const groundLeft = terrain.heightAt(xc - R * 0.7);
+    const groundRight = terrain.heightAt(xc + R * 0.7);
+    line(xc - R * 0.6, yc + R * 0.4, xc - R * 0.7, groundLeft + 15);
+    line(xc + R * 0.6, yc + R * 0.4, xc + R * 0.7, groundRight + 15);
+    line(xc, yc + R, xc, terrain.heightAt(xc) + 20);
+
+    // Diagonal lattice support struts
+    stroke('#475569');
+    strokeWeight(2.5);
+    line(xc - R * 0.6, yc + R * 0.4, xc, terrain.heightAt(xc));
+    line(xc + R * 0.6, yc + R * 0.4, xc, terrain.heightAt(xc));
+
+    // 2. Structural radial lattice truss ring
+    stroke('#334155');
+    strokeWeight(2.0);
+    const numSpokes = 16;
+    for (let s = 0; s < numSpokes; s++) {
+      const a = (s / numSpokes) * Math.PI * 2;
+      const cosA = Math.cos(a), sinA = Math.sin(a);
+      line(xc + (R - 12) * cosA, yc + (R - 12) * sinA, xc + (R + 12) * cosA, yc + (R + 12) * sinA);
+      // Cross braces
+      const nextA = ((s + 1) / numSpokes) * Math.PI * 2;
+      line(xc + (R - 12) * cosA, yc + (R - 12) * sinA, xc + (R + 12) * Math.cos(nextA), yc + (R + 12) * Math.sin(nextA));
+    }
+
+    // 3. Outer & inner tubular steel rails
+    noFill();
+    // Outer rail (dark steel border + chrome highlight)
+    stroke('#0f172a');
+    strokeWeight(5);
+    ellipse(xc, yc, (R + 12) * 2);
+    stroke('#64748b');
+    strokeWeight(2.5);
+    ellipse(xc, yc, (R + 12) * 2);
+
+    // Inner rail
+    stroke('#0f172a');
+    strokeWeight(5);
+    ellipse(xc, yc, (R - 12) * 2);
+    stroke('#475569');
+    strokeWeight(2.5);
+    ellipse(xc, yc, (R - 12) * 2);
+
+    // 4. Center Driving Track / Rail (yellow hazard stripe / glowing neon trajectory)
+    stroke('#020617');
+    strokeWeight(10);
+    ellipse(xc, yc, R * 2);
+
+    stroke('#ffb703');
+    strokeWeight(6);
+    ellipse(xc, yc, R * 2);
+
+    // 5. Animated Neon Chevrons along direction of travel
+    const numArrows = 8;
+    for (let k = 0; k < numArrows; k++) {
+      const baseAng = (k / numArrows) * Math.PI * 2;
+      const animAng = (baseAng + time * 2.2) % (Math.PI * 2);
+      const ax = xc + R * Math.cos(animAng);
+      const ay = yc - R * Math.sin(animAng);
+      const tangAng = -animAng - Math.PI / 2;
+
+      push();
+      translate(ax, ay);
+      rotate(tangAng);
+      stroke('#00ffff');
+      strokeWeight(2.5);
+      line(-5, -4, 3, 0);
+      line(-5, 4, 3, 0);
+      pop();
+    }
+
+    // 6. Loop Entrance & Exit Transition Ramps
+    const groundIn = terrain.heightAt(xc - R - 25);
+    const groundOut = terrain.heightAt(xc + R + 25);
+    stroke('#ffb703');
+    strokeWeight(5);
+    line(xc - R - 25, groundIn, xc - 10, yc + R);
+    line(xc + 10, yc + R, xc + R + 25, groundOut);
+
+    // 7. Stunt Crown / Star at the Loop Apex (12 o'clock)
+    const apexX = xc;
+    const apexY = yc - R - 18;
+    noStroke();
+    fill('rgba(0, 229, 255, 0.25)');
+    circle(apexX, apexY, 28 + Math.sin(time * 6) * 4);
+    fill('#00e5ff');
+    circle(apexX, apexY, 14);
+    fill('#ffffff');
+    circle(apexX, apexY, 6);
+
+    // Stunt badge text
+    textAlign(CENTER, CENTER);
+    textFont('sans-serif');
+    textStyle(BOLD);
+    textSize(9);
+    fill('#0f172a');
+    text('360°', apexX, apexY - 14);
+    fill('#00e5ff');
+    text('360°', apexX, apexY - 15);
+
     pop();
   }
 }
@@ -2628,6 +2756,16 @@ function spawnDriveEffects(dt) {
   const slip = Math.abs((car.wheelRear.angularVelocity + car.wheelFront.angularVelocity) * 0.5 * car.spec.WHEEL_R) - speed;
   const load = clamp(Math.abs(car.suspensionState.rear.damperVelocity) * 0.12 + slip * 0.08 + car.throttle * 0.3, 0, 1);
   Game.sound.scrub(load);
+  if (car && car.inLoop && !reducedMotion) {
+    const a = car.chassis.angle;
+    const sparkX = car.x - Math.cos(a) * 20;
+    const sparkY = car.y + 10;
+    writeParticle('spark', sparkX, sparkY,
+      (Math.random() - 0.5) * 4,
+      (Math.random() - 0.5) * 4 - 2,
+      0.15, 20 + Math.random() * 10, 4 + Math.random() * 3);
+  }
+
 
   if (input.gas && stats.fuel > 0 && speed > 1.2) {
     for (let i = 0; i < 2; i++) {

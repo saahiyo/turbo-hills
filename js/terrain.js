@@ -5,6 +5,7 @@ class Terrain {
     this.seed = seed >>> 0;
     this.chunks = new Map();
     this.bridges = new Map();
+    this.loops = new Map();
     this.collected = new Set();
     this.S = CFG.TERRAIN.SPACING;
   }
@@ -123,6 +124,35 @@ class Terrain {
     return (this.heightAt(x - sample) - 2 * this.heightAt(x) + this.heightAt(x + sample)) / (sample * sample);
   }
 
+
+  loopAt(x) {
+    // HCR LoopBlock: 360° vertical stunt loop every 16 chunks (~200m interval) starting at chunk 44 (~560m)
+    const S = this.S;
+    const chunkW = S * CFG.TERRAIN.POINTS_PER_CHUNK;
+    const period = 16 * chunkW;
+    const offset = 44 * chunkW + 2 * S;
+    if (x < offset) return null;
+    const span = 300;
+    const radius = 85;
+    const rel = ((x - offset) % period + period) % period;
+    if (rel < span) {
+      const startX = x - rel;
+      const xc = startX + span / 2;
+      const baseGroundY = this.heightAt(xc);
+      const yc = baseGroundY - radius - 8;
+      return {
+        startX,
+        endX: startX + span,
+        xc,
+        yc,
+        radius,
+        t: rel / span,
+        span
+      };
+    }
+    return null;
+  }
+
   bridgeAt(x) {
     // Bridge occurs every 12 chunks (~150m interval) starting at chunk 6
     const S = this.S;
@@ -170,6 +200,7 @@ class Terrain {
 
   clear() {
     for (const k of Array.from(this.chunks.keys())) this.destroyChunk(k);
+    this.loops.clear();
     this.chunks.clear();
     this.collected.clear();
   }
@@ -243,6 +274,15 @@ class Terrain {
       const id = `${index}_gem`;
       if (!this.collected.has(id)) {
         collectibles.push(this._makePickup(gx, this.heightAt(gx) - 95, 'gem', id));
+      }
+    }
+
+    // HCR LoopBlock: 360° vertical stunt loop tracking
+    const loop = this.loopAt(index * chunkW + chunkW * 0.5);
+    if (loop && !this.loops.has(index)) {
+      const loopChunk = this.chunkIndexForX(loop.xc);
+      if (loopChunk === index) {
+        this.loops.set(index, loop);
       }
     }
 
@@ -367,6 +407,7 @@ class Terrain {
       M.Composite.remove(this.world, br.constraints);
       this.bridges.delete(index);
     }
+    this.loops.delete(index);
     this.chunks.delete(index);
   }
 

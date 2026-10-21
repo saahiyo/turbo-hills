@@ -106,6 +106,9 @@ class Car {
     this.headTimer = 0;
     this.rollTimer = 0;
     this.stallTimer = 0;
+    this.inLoop = false;
+    this.loopState = null;
+    this.loopCooldown = 0;
     this.dead = false;
     this.wheelSpin = 0;
     this.throttle = 0;
@@ -181,6 +184,7 @@ class Car {
   }
 
   applySuspensionForces(dt = CFG.PHYSICS.STEP / 1000) {
+    if (this.inLoop) return;
     const a = this.chassis.angle;
     const cos = Math.cos(a), sin = Math.sin(a);
 
@@ -268,6 +272,103 @@ class Car {
     state.bottoming = travel <= this.suspension.minLength + 0.6 || travel >= this.suspension.maxLength - 0.6;
   }
 
+
+  updateLoop(dt = CFG.PHYSICS.STEP / 1000) {
+    if (this.dead) return;
+    if (this.loopCooldown > 0) {
+      this.loopCooldown = Math.max(0, this.loopCooldown - dt);
+    }
+
+    if (!this.inLoop && this.loopCooldown <= 0) {
+      const loop = this.terrain && typeof this.terrain.loopAt === 'function' ? this.terrain.loopAt(this.chassis.position.x) : null;
+      if (loop) {
+        const dx = this.chassis.position.x - loop.xc;
+        const vx = this.chassis.velocity.x;
+        // Vehicle enters when approaching loop center from the left with forward speed
+        if (dx >= -50 && dx <= 10 && vx >= 3.5) {
+          this.inLoop = true;
+          const entrySpeed = Math.max(vx, 8.5);
+          this.loopState = {
+            loop,
+            theta: -Math.PI / 2, // 6 o'clock (bottom entrance)
+            speed: entrySpeed,
+            radius: loop.radius,
+            xc: loop.xc,
+            yc: loop.yc
+          };
+        }
+      }
+    }
+
+    if (this.inLoop && this.loopState) {
+      const ls = this.loopState;
+      const R = ls.radius;
+      // Realistic speed modulation with motorized assist: slightly faster at bottom, controlled at apex
+      const speed = Math.max(7.5, ls.speed - 1.5 * Math.sin(ls.theta));
+      ls.theta += (speed * 60 * dt) / R;
+
+      if (ls.theta >= 3 * Math.PI / 2) {
+        // Loop successfully completed!
+        this.inLoop = false;
+        this.loopCooldown = 2.0;
+        const exitSpeed = Math.max(ls.speed, 9.5);
+        const exitX = ls.xc + 45;
+        const exitY = this.terrain.heightAt(exitX) - 20;
+        const c = this.spec;
+
+        M.Body.setPosition(this.chassis, { x: exitX, y: exitY });
+        M.Body.setAngle(this.chassis, 0);
+        M.Body.setVelocity(this.chassis, { x: exitSpeed, y: -0.5 });
+        M.Body.setAngularVelocity(this.chassis, 0);
+
+        M.Body.setPosition(this.wheelRear, { x: exitX - c.WHEEL_X, y: exitY + c.WHEEL_Y });
+        M.Body.setPosition(this.wheelFront, { x: exitX + c.WHEEL_X, y: exitY + c.WHEEL_Y });
+        M.Body.setVelocity(this.wheelRear, { x: exitSpeed, y: -0.5 });
+        M.Body.setVelocity(this.wheelFront, { x: exitSpeed, y: -0.5 });
+
+        this.stuntJustCompleted = '360_LOOP';
+        if (typeof Game !== 'undefined' && typeof Game.triggerStunt === 'function') {
+          Game.triggerStunt('360_LOOP', 500, '★ 360° STUNT LOOP! ⚡ +500 PTS ★');
+        }
+        this.loopState = null;
+        return;
+      }
+
+      // In loop guide trajectory:
+      const theta = ls.theta;
+      const x = ls.xc + R * Math.cos(theta);
+      const y = ls.yc - R * Math.sin(theta);
+      const alpha = -theta - Math.PI / 2;
+
+      // Tangential velocity
+      const vx = -speed * Math.sin(theta);
+      const vy = -speed * Math.cos(theta);
+
+      M.Body.setPosition(this.chassis, { x, y });
+      M.Body.setAngle(this.chassis, alpha);
+      M.Body.setVelocity(this.chassis, { x: vx, y: vy });
+      M.Body.setAngularVelocity(this.chassis, -(speed * 60 * dt) / R);
+
+      // Position wheels to match rotated chassis orientation
+      const c = this.spec;
+      const cosA = Math.cos(alpha), sinA = Math.sin(alpha);
+      const wxRear = x - c.WHEEL_X * cosA - c.WHEEL_Y * sinA;
+      const wyRear = y - c.WHEEL_X * sinA + c.WHEEL_Y * cosA;
+      const wxFront = x + c.WHEEL_X * cosA - c.WHEEL_Y * sinA;
+      const wyFront = y + c.WHEEL_X * sinA + c.WHEEL_Y * cosA;
+
+      M.Body.setPosition(this.wheelRear, { x: wxRear, y: wyRear });
+      M.Body.setVelocity(this.wheelRear, { x: vx, y: vy });
+      M.Body.setAngle(this.wheelRear, alpha);
+      this.wheelRear.angularVelocity = speed / c.WHEEL_R;
+
+      M.Body.setPosition(this.wheelFront, { x: wxFront, y: wyFront });
+      M.Body.setVelocity(this.wheelFront, { x: vx, y: vy });
+      M.Body.setAngle(this.wheelFront, alpha);
+      this.wheelFront.angularVelocity = speed / c.WHEEL_R;
+    }
+  }
+
   smoothCommand(current, target, seconds, dt) {
     if (seconds <= 0) return target;
     return current + (target - current) * clamp(dt / seconds, 0, 1);
@@ -275,6 +376,14 @@ class Car {
 
   applyControls(input, dt = CFG.PHYSICS.STEP / 1000) {
     if (this.dead) return;
+    this.updateLoop(dt);
+    if (this.inLoop) {
+      if (input && input.gas) {
+        this.throttle = this.smoothCommand(this.throttle, 1, 0.1, dt);
+        this.wheelSpin = 1;
+      }
+      return;
+    }
     const c = this.spec;
     const upgradeEngine = (typeof Game !== 'undefined' && Game.upgrades) ? Game.upgrades.engine : 0;
     const engineTorque = c.ENGINE_TORQUE * (1 + upgradeEngine * 0.12);
@@ -468,7 +577,7 @@ class Car {
   }
 
   checkCrash(dt) {
-    if (this.dead) return null;
+    if (this.dead || this.inLoop) return null;
     const c = this.spec;
     const h = c.HEAD;
     const a = this.chassis.angle;
@@ -558,7 +667,7 @@ class Car {
   }
 
   checkStall(dt, fuel) {
-    if (this.dead) return null;
+    if (this.dead || this.inLoop) return null;
     if (fuel <= 0 && Math.abs(this.forwardSpeed()) < 0.4) {
       this.stallTimer += dt;
       if (this.stallTimer >= CFG.FUEL.STOP_TIME) {

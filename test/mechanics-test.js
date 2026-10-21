@@ -204,5 +204,46 @@ function world() {
   );
 }
 
+
+// HCR LoopBlock: 360° vertical stunt loop guides vehicle through full inverted trajectory
+{
+  const w = world();
+  const chunkW = CFG.TERRAIN.SPACING * CFG.TERRAIN.POINTS_PER_CHUNK;
+  const loopX = 44 * chunkW + 2 * CFG.TERRAIN.SPACING + 150;
+  w.terrain.ensureAround(loopX);
+  const loop = w.terrain.loopAt(loopX);
+  const loopFound = loop !== null && loop.radius > 0;
+
+  // Position car right before entrance moving forward at speed
+  Matter.Body.setPosition(w.car.chassis, { x: loop.xc - 35, y: loop.yc + loop.radius });
+  Matter.Body.setVelocity(w.car.chassis, { x: 8.0, y: 0 });
+
+  let entered = false;
+  let inverted = false;
+  let exited = false;
+
+  for (let frame = 0; frame < 120; frame++) {
+    w.car.applyControls({ gas: true, brake: false, left: false, right: false, fuel: 100 }, STEP / 1000);
+    if (w.car.inLoop) {
+      entered = true;
+      if (Math.abs(w.car.chassis.angle) > 2.5) {
+        inverted = true;
+      }
+    } else if (entered) {
+      exited = true;
+      break;
+    }
+    Matter.Engine.update(w.engine, STEP);
+  }
+
+  const survived = !w.car.dead;
+  const exitVx = w.car.chassis.velocity.x;
+
+  failures += !check('LoopBlock guides car through full 360° stunt loop and releases forward',
+    loopFound && entered && inverted && exited && survived && exitVx > 5.0,
+    `found=${loopFound} entered=${entered} inverted=${inverted} exited=${exited} survived=${survived} exitVx=${exitVx.toFixed(1)}`
+  );
+}
+
 process.exit(failures ? 1 : 0);
 
