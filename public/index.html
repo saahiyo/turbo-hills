@@ -449,10 +449,13 @@
       margin-bottom: 12px;
     }
 
-    .plate img {
+    .plate img,
+    .plate video {
       width: 100%;
       height: auto;
       display: block;
+      border-radius: 20px;
+      object-fit: cover;
     }
 
     .plate-caption {
@@ -766,7 +769,11 @@
 
     <!-- Visual Showcase: Gameplay Plate -->
     <figure class="plate">
-      <img src="assets/preview-gameplay.png" alt="Turbo Hills gameplay preview showing steep hill ascent" width="680" height="382" loading="eager">
+      <video autoplay loop muted playsinline preload="auto" poster="assets/preview-gameplay.png" width="680" height="382" class="plate-video">
+        <source src="assets/gameplay.webm" type="video/webm">
+        <source src="assets/gameplay.mp4" type="video/mp4">
+        <img src="assets/preview-gameplay.png" alt="Turbo Hills gameplay preview showing steep hill ascent" width="680" height="382">
+      </video>
     </figure>
     <div class="plate-caption">Procedural terrain with real-time fuel, tilt telemetry, and suspension compression.</div>
 
