@@ -315,26 +315,44 @@ function check(name, condition, detail) {
   check('SoundFX implements all sound methods safely',
     typeof Game.sound.coin === 'function' &&
     typeof Game.sound.fuel === 'function' &&
+    typeof Game.sound.fuelWarning === 'function' &&
+    typeof Game.sound.gem === 'function' &&
     typeof Game.sound.crash === 'function' &&
     typeof Game.sound.thump === 'function' &&
+    typeof Game.sound.scrub === 'function' &&
+    typeof Game.sound.impact === 'function' &&
     typeof Game.sound.stunt === 'function' &&
     typeof Game.sound.click === 'function' &&
     typeof Game.sound.upgrade === 'function' &&
+    typeof Game.sound.purchase === 'function' &&
+    typeof Game.sound.engine_car === 'function' &&
+    typeof Game.sound.engine_truck === 'function' &&
     typeof Game.sound.updateEngine === 'function' &&
     typeof Game.sound.silenceEngine === 'function' &&
-    typeof Game.sound.toggleMute === 'function'
+    typeof Game.sound.toggleMute === 'function' &&
+    typeof Game.sound.suspend === 'function' &&
+    typeof Game.sound.resume === 'function'
   );
   let threw = false;
   try {
     Game.sound.coin();
     Game.sound.fuel();
+    Game.sound.fuelWarning();
+    Game.sound.gem();
     Game.sound.crash();
     Game.sound.thump(1, 2);
+    Game.sound.scrub(0.5);
+    Game.sound.impact(0.8);
     Game.sound.stunt();
     Game.sound.click();
     Game.sound.upgrade();
+    Game.sound.purchase();
+    Game.sound.engine_car();
+    Game.sound.engine_truck();
     Game.sound.updateEngine(30, true);
     Game.sound.silenceEngine();
+    Game.sound.suspend();
+    Game.sound.resume();
   } catch (e) {
     threw = true;
   }

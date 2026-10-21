@@ -326,10 +326,25 @@ function setup() {
   const suspendForFocusLoss = () => {
     window.Cargame.clearInput();
     if (Game.state === 'playing') Game.setScreen('pause');
+    if (typeof Game !== 'undefined' && Game.sound) {
+      if (typeof Game.sound.silenceEngine === 'function') Game.sound.silenceEngine();
+      if (typeof Game.sound.suspend === 'function') Game.sound.suspend();
+    }
   };
   window.addEventListener('blur', suspendForFocusLoss);
+  window.addEventListener('focus', () => {
+    if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.resume === 'function') {
+      Game.sound.resume();
+    }
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) suspendForFocusLoss();
+    if (document.hidden) {
+      suspendForFocusLoss();
+    } else {
+      if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.resume === 'function') {
+        Game.sound.resume();
+      }
+    }
   });
   try {
     const portraitMobile = window.matchMedia('(orientation: portrait) and (max-width: 860px)');
@@ -497,7 +512,9 @@ function collectPickup(other) {
       Game.collectGem(1);
     }
     if (typeof Game !== 'undefined' && Game.sound) {
-      if (typeof Game.sound.upgrade === 'function') Game.sound.upgrade();
+      if (typeof Game.sound.gem === 'function') Game.sound.gem();
+      else if (typeof Game.sound.purchase === 'function') Game.sound.purchase();
+      else if (typeof Game.sound.upgrade === 'function') Game.sound.upgrade();
       else if (typeof Game.sound.coin === 'function') Game.sound.coin();
     }
     if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 16);
@@ -510,7 +527,7 @@ function collectPickup(other) {
     nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + ((CFG.NITRO && CFG.NITRO.COIN_REFILL) || 4));
     stats.score += Math.round(CFG.COLLECT.COIN_SCORE * mult);
     if (typeof Game !== 'undefined' && typeof Game.collectCoin === 'function') {
-      for (let i = 0; i < coinGain; i++) Game.collectCoin();
+      Game.collectCoin(coinGain);
     }
     if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.coin === 'function') Game.sound.coin();
     if (typeof spawnCoinBurst === 'function') spawnCoinBurst(pos.x, pos.y);
@@ -1026,6 +1043,9 @@ function updateFuelWarnings() {
     // warning only re-arms once the tank is back up to REARM_FRACTION.
     fuelWarnState = 1;
     Game.toast('⚠ LOW FUEL');
+    if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.fuelWarning === 'function') {
+      Game.sound.fuelWarning();
+    }
   }
 }
 
@@ -3004,8 +3024,14 @@ function keyPressed() {
       return false;
     }
   } else if (k === 'm' || k === 'M') {
-    const muted = Game.sound.toggleMute();
-    if (Game.state !== 'menu') Game.toast(muted ? 'SOUND OFF' : 'SOUND ON');
+    const muted = (typeof Game !== 'undefined' && typeof Game.toggleMute === 'function')
+      ? Game.toggleMute()
+      : (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.toggleMute === 'function')
+        ? Game.sound.toggleMute()
+        : false;
+    if (typeof Game !== 'undefined' && Game.state !== 'menu' && typeof Game.toast === 'function' && typeof Game.toggleMute !== 'function') {
+      Game.toast(muted ? 'SOUND OFF' : 'SOUND ON');
+    }
     return false;
   } else if (k === 'r' || k === 'R') {
     if (Game.state !== 'menu') {
