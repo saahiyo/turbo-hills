@@ -390,32 +390,11 @@ class SoundFX {
   }
 
   scrub(load) {
-    if (!this.ctx) this.ensure();
-    if (!this.ctx || this.muted) return;
-    const now = this.ctx.currentTime;
-    const l = (typeof load === 'number' && !isNaN(load)) ? load : 0;
-    if (now - this.lastScrub < 0.16 || l < 0.18) return;
-    this.lastScrub = now;
-    const vol = Math.min(0.50, 0.15 + l * 0.35);
-    const pitch = 0.95 + Math.random() * 0.1;
-    if (!this.playBuffer('tire_squeal', vol, pitch) &&
-        !this.playBuffer('tire-squeal', vol, pitch)) {
-      this.noise(900 + l * 900, 0.09, 0.012 + l * 0.025, 1400);
-    }
+    // Suppressed during normal driving to eliminate unnecessary screeching
   }
 
   impact(severity) {
-    if (!this.ctx) this.ensure();
-    if (!this.ctx || this.muted) return;
-    const s = (typeof severity === 'number' && !isNaN(severity)) ? severity : 0;
-    const pool = ['crash01', 'crash02', 'crash03', 'crash04'];
-    const key = pool[Math.floor(Math.random() * pool.length)];
-    const vol = Math.min(0.70, 0.28 + s * 0.38);
-    const pitch = 0.94 + Math.random() * 0.12;
-    if (!this.playBuffer(key, vol, pitch) && !this.playBuffer('thump', vol, pitch) && !this.playBuffer('crash', vol, pitch)) {
-      this.noise(120 + s * 80, 0.18 + s * 0.16, 0.045 + s * 0.10, 420 + s * 500);
-      this.blip(58, 0.24, 'triangle', 0.05 + s * 0.09);
-    }
+    // Suppressed during driving/landings: crash sounds are reserved strictly for genuine vehicle wreck/game-over
   }
 
   coin() {

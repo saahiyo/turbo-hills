@@ -699,7 +699,6 @@ function onCollisions(evt) {
       const count = reducedMotion ? 2 : Math.round(2 + severity * 7);
       for (let i = 0; i < count; i++) spawnLandingParticle(impactWheel.position.x, terrain.heightAt(impactWheel.position.x) - 2, severity, i);
       if (!reducedMotion) shake = Math.max(shake, 1.5 + severity * 8);
-      Game.sound.impact(severity);
     }
   }
 }
@@ -2775,7 +2774,6 @@ function spawnDriveEffects(dt) {
   const dir = car.forwardSpeed() >= 0 ? 1 : -1;
   const slip = Math.abs((car.wheelRear.angularVelocity + car.wheelFront.angularVelocity) * 0.5 * car.spec.WHEEL_R) - speed;
   const load = clamp(Math.abs(car.suspensionState.rear.damperVelocity) * 0.12 + slip * 0.08 + car.throttle * 0.3, 0, 1);
-  Game.sound.scrub(load);
   if (car && car.inLoop && !reducedMotion) {
     const a = car.chassis.angle;
     const sparkX = car.x - Math.cos(a) * 20;
