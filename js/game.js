@@ -18,7 +18,16 @@ class SoundFX {
     this.engineGain = null;
     this.engineFilter = null;
     this.engineVehicle = null;
+    this.bgmAudio = null;
     this.audioFiles = {
+      engine_buggy: 'assets/sounds/engine_buggy.wav',
+      'engine-buggy': 'assets/sounds/engine_buggy.wav',
+      'engine-rallycar': 'assets/sounds/engine-rallycar.ogg',
+      engine_rallycar: 'assets/sounds/engine-rallycar.ogg',
+      engine_moto: 'assets/sounds/engine_moto.wav',
+      'engine-moto': 'assets/sounds/engine_moto.wav',
+      'engine-fastbike-low': 'assets/sounds/engine-fastbike-low.ogg',
+      engine_fastbike_low: 'assets/sounds/engine-fastbike-low.ogg',
       coin: 'assets/sounds/coin.wav',
       fuel: 'assets/sounds/fuel.wav',
       refuel: 'assets/sounds/refuel.ogg',
@@ -117,6 +126,18 @@ class SoundFX {
       this.buffers['engine-monster'] = decoded;
       this.buffers['engine_monster'] = decoded;
     }
+    if (norm === 'engine_buggy' || norm === 'engine_rallycar') {
+      this.buffers['engine_buggy'] = decoded;
+      this.buffers['engine-buggy'] = decoded;
+      this.buffers['engine-rallycar'] = decoded;
+      this.buffers['engine_rallycar'] = decoded;
+    }
+    if (norm === 'engine_moto' || norm === 'engine_fastbike_low') {
+      this.buffers['engine_moto'] = decoded;
+      this.buffers['engine-moto'] = decoded;
+      this.buffers['engine-fastbike-low'] = decoded;
+      this.buffers['engine_fastbike_low'] = decoded;
+    }
     if (norm === '8bit_sfx_fuelwarning' || (norm === 'fuelwarning' && !this.buffers['fuelwarning'])) {
       this.buffers['fuelwarning'] = decoded;
       this.buffers['8bit-sfx-fuelwarning'] = decoded;
@@ -183,9 +204,16 @@ class SoundFX {
 
   setupEngineSource(vehicleId) {
     if (!this.ctx) return null;
-    const isTruck = vehicleId === 'monster';
-    const bufKey = isTruck ? 'engine_truck' : 'engine_car';
-    const buffer = this.buffers[bufKey] || (isTruck ? (this.buffers['engine-monster'] || this.buffers['engine_monster']) : (this.buffers['engine-automobile'] || this.buffers['engine_automobile']));
+    let bufKey = 'engine_car';
+    if (vehicleId === 'monster') bufKey = 'engine_truck';
+    else if (vehicleId === 'buggy') bufKey = 'engine_buggy';
+    else if (vehicleId === 'moto') bufKey = 'engine_moto';
+
+    const buffer = this.buffers[bufKey] ||
+      (vehicleId === 'monster' ? (this.buffers['engine-monster'] || this.buffers['engine_monster'] || this.buffers['engine_truck']) :
+       vehicleId === 'buggy' ? (this.buffers['engine-rallycar'] || this.buffers['engine_rallycar'] || this.buffers['engine_buggy'] || this.buffers['engine_car']) :
+       vehicleId === 'moto' ? (this.buffers['engine-fastbike-low'] || this.buffers['engine_fastbike_low'] || this.buffers['engine_moto'] || this.buffers['engine_car']) :
+       (this.buffers['engine-automobile'] || this.buffers['engine_automobile'] || this.buffers['engine_car']));
     if (!buffer) return null;
 
     if (this.engineNode) {
@@ -211,7 +239,7 @@ class SoundFX {
       src.loop = true;
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = isTruck ? 1400 : 1800;
+      lp.frequency.value = vehicleId === 'monster' ? 1000 : (vehicleId === 'moto' ? 2200 : (vehicleId === 'buggy' ? 1800 : 1400));
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
       src.connect(lp);
@@ -223,7 +251,6 @@ class SoundFX {
       this.engineGain = gain;
       this.engineVehicle = bufKey;
 
-      // Permanently silence old synthetic oscillator once sample engine is active
       if (this.engine && this.engine.gain) {
         this.engine.gain.gain.setValueAtTime(0, this.ctx.currentTime);
       }
@@ -245,11 +272,23 @@ class SoundFX {
 
     if (sampleEngine && this.engineGain && this.engineFilter) {
       const isTruck = v === 'monster';
+      const isMoto = v === 'moto';
+      const isBuggy = v === 'buggy';
       const absSpeed = Math.abs(s);
-      const targetGain = this.muted ? 0 : (thr ? (isTruck ? 0.38 : 0.32) : (isTruck ? 0.14 : 0.10));
-      const baseRate = isTruck ? 0.75 : (v === 'moto' ? 1.08 : (v === 'buggy' ? 0.95 : 0.88));
-      const rate = baseRate + clamp(absSpeed, 0, 90) * (isTruck ? 0.010 : 0.012) + (thr ? 0.28 : 0) + (boosting ? 0.25 : 0);
-      const cutoff = (isTruck ? 800 : (v === 'moto' ? 1400 : 1100)) + clamp(absSpeed, 0, 90) * (isTruck ? 28 : 40) + (thr ? (isTruck ? 600 : 900) : 0);
+
+      // Calibrated comfortable engine volume (soft, pleasant, leaves room for BGM & SFX)
+      const maxDriveGain = isTruck ? 0.18 : (isMoto ? 0.13 : (isBuggy ? 0.16 : 0.16));
+      const idleGain = isTruck ? 0.07 : (isMoto ? 0.045 : 0.055);
+      const targetGain = this.muted ? 0 : (thr ? maxDriveGain : idleGain);
+
+      // Unique vehicle acoustic rev curves
+      const baseRate = isTruck ? 0.65 : (isMoto ? 1.05 : (isBuggy ? 0.95 : 0.82));
+      const speedScale = isTruck ? 0.007 : (isMoto ? 0.014 : (isBuggy ? 0.013 : 0.010));
+      const throttleBoost = isTruck ? 0.18 : (isMoto ? 0.28 : (isBuggy ? 0.24 : 0.20));
+      const rate = baseRate + clamp(absSpeed, 0, 90) * speedScale + (thr ? throttleBoost : 0) + (boosting ? 0.20 : 0);
+
+      const baseCutoff = isTruck ? 650 : (isMoto ? 1500 : (isBuggy ? 1200 : 950));
+      const cutoff = baseCutoff + clamp(absSpeed, 0, 90) * (isTruck ? 20 : (isMoto ? 35 : 28)) + (thr ? (isTruck ? 400 : (isMoto ? 800 : 600)) : 0);
 
       this.engineGain.gain.setTargetAtTime(targetGain, t, 0.06);
       sampleEngine.playbackRate.setTargetAtTime(rate, t, 0.05);
@@ -468,8 +507,75 @@ class SoundFX {
     return this.setupEngineSource('monster');
   }
 
+  engine_buggy() {
+    return this.setupEngineSource('buggy');
+  }
+
+  engine_moto() {
+    return this.setupEngineSource('moto');
+  }
+
+  initMusic() {
+    if (this.bgmAudio || typeof document === 'undefined' || !document.createElement) return;
+    try {
+      const audio = document.createElement('audio');
+      audio.id = 'game-bgm';
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = this.muted ? 0 : 0.20; // Relaxed, low-pace background music volume
+
+      const srcMp3 = document.createElement('source');
+      srcMp3.src = 'assets/sounds/bgmusic.mp3';
+      srcMp3.type = 'audio/mpeg';
+      audio.appendChild(srcMp3);
+
+      const srcOgg = document.createElement('source');
+      srcOgg.src = 'assets/sounds/bgmusic.ogg';
+      srcOgg.type = 'audio/ogg';
+      audio.appendChild(srcOgg);
+
+      document.body.appendChild(audio);
+      this.bgmAudio = audio;
+    } catch (e) {}
+  }
+
+  playMusic() {
+    if (!this.bgmAudio) this.initMusic();
+    if (!this.bgmAudio) return;
+    this.bgmAudio.volume = this.muted ? 0 : 0.20;
+    if (this.bgmAudio.paused && !this.muted) {
+      try {
+        const p = this.bgmAudio.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
+  }
+
+  pauseMusic() {
+    if (this.bgmAudio && !this.bgmAudio.paused) {
+      try { this.bgmAudio.pause(); } catch (e) {}
+    }
+  }
+
+  stopMusic() {
+    if (this.bgmAudio) {
+      try {
+        this.bgmAudio.pause();
+        this.bgmAudio.currentTime = 0;
+      } catch (e) {}
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
+    if (this.bgmAudio) {
+      this.bgmAudio.volume = this.muted ? 0 : 0.20;
+      if (this.muted) {
+        this.pauseMusic();
+      } else if (typeof Game !== 'undefined' && Game.state === 'playing') {
+        this.playMusic();
+      }
+    }
     if (this.ctx && this.masterGain) {
       try {
         const t = this.ctx.currentTime;
@@ -1247,8 +1353,14 @@ const Game = {
       if (retryBtn) setTimeout(() => retryBtn.focus(), 60);
     }
     this.state = ({ menu: 'menu', garage: 'garage', pause: 'paused', play: 'playing', over: 'over' })[name];
-    if (name === 'menu' || name === 'garage' || name === 'pause' || name === 'over') this.sound.silenceEngine();
-    if (name === 'play') this.sound.resume();
+    if (name === 'menu' || name === 'garage' || name === 'pause' || name === 'over') {
+      this.sound.silenceEngine();
+      if (typeof this.sound.pauseMusic === 'function') this.sound.pauseMusic();
+    }
+    if (name === 'play') {
+      this.sound.resume();
+      if (typeof this.sound.playMusic === 'function') this.sound.playMusic();
+    }
     this.updateAudioButtons();
     this.syncTouchControls();
   },
@@ -1479,6 +1591,7 @@ const Game = {
     if (overBestEl && typeof overBestEl.setAttribute === 'function') overBestEl.setAttribute('aria-label', `${this.best} points`);
     this.setText('menu-best', this.best);
 
+    if (typeof this.sound.pauseMusic === 'function') this.sound.pauseMusic();
     if (reason === 'stalled') {
       this.sound.silenceEngine();
       if (typeof this.sound.fuelWarning === 'function') this.sound.fuelWarning();
