@@ -46,7 +46,7 @@ let weatherTimer = 0;
 let clouds = [];
 let input = { gas: false, brake: false, left: false, right: false };
 let lastFrame = 0;
-let carSprites = null;
+let starterCarSprites = null;
 let buggySprites = null;
 let motoSprites = null;
 let monsterSprites = null;
@@ -148,11 +148,12 @@ const TERRAIN_SPRITE_ART = {
 
 const VEHICLE_SPRITE_ART = {
   climber: {
-    body: { x: 42, y: 210, w: 1295, h: 512 },
-    wheel: { x: 1399, y: 488, w: 340, h: 340 }, // Exact square crop centered on wheel hub
-    rearX: 300,
-    frontX: 1075,
-    axleY: 660,
+    body: { x: 100, y: 80, w: 1350, h: 520 },
+    wheel: { x: 255, y: 690, w: 300, h: 300 },
+    rearX: 330,
+    frontX: 1135,
+    // This is the wheel-well center on the body, not the detached tire center.
+    axleY: 465,
   },
   buggy: {
     body: { x: 48, y: 195, w: 1302, h: 492 },
@@ -181,17 +182,15 @@ function getVehicleArt(spec) {
   const art = VEHICLE_SPRITE_ART[spec.id];
   if (!art) return null;
   let img = null;
-  if (spec.id === 'climber') img = carSprites;
+  if (spec.id === 'climber') img = starterCarSprites;
   else if (spec.id === 'buggy') img = buggySprites;
   else if (spec.id === 'moto') img = motoSprites;
   if (!img || !img.naturalWidth) return null;
   return { ...art, img };
 }
 
-const JEEP_ART = VEHICLE_SPRITE_ART.climber;
 const BUGGY_ART = VEHICLE_SPRITE_ART.buggy;
 const MOTO_ART = VEHICLE_SPRITE_ART.moto;
-const CAR_ART = JEEP_ART;
 
 function maxFuel() { return CFG.FUEL.MAX + Game.upgrades.tank * CFG.FUEL.TANK_PER_LEVEL; }
 
@@ -255,13 +254,13 @@ function setup() {
   pixelDensity(getOptimalPixelDensity());
   const cnv = createCanvas(windowWidth, windowHeight);
   cnv.parent('app');
-  carSprites = document.getElementById('car-sprites-source');
-  if (carSprites) {
-    carSprites.addEventListener('error', () => {
-      console.error('Could not load assets/jeep.png');
+  starterCarSprites = document.getElementById('starter-car-sprites-source');
+  if (starterCarSprites) {
+    starterCarSprites.addEventListener('error', () => {
+      console.error('Could not load assets/starter-car-sprites.png');
     }, { once: true });
   } else {
-    console.error('Missing #car-sprites-source image element');
+    console.error('Missing #starter-car-sprites-source image element');
   }
   buggySprites = document.getElementById('buggy-sprites-source');
   if (buggySprites) {
@@ -1245,7 +1244,47 @@ function _drawGarageVector(ctx, spec, cx, canvasH, bounce) {
   const H = spec.HEIGHT || 24;
   const wheelX = spec.WHEEL_X || 38;
 
-  if (spec.id === 'buggy') {
+  if (spec.id === 'hillclimber') {
+    // Compact classic hill car, with a low cabin and short front overhang.
+    ctx.fillStyle = '#d95f24';
+    ctx.strokeStyle = '#29232b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-W / 2, 1);
+    ctx.lineTo(-W / 2 + 7, -H / 2 + 1);
+    ctx.lineTo(-22, -H / 2 + 1);
+    ctx.lineTo(-12, -34);
+    ctx.lineTo(13, -34);
+    ctx.lineTo(29, -H / 2 + 1);
+    ctx.lineTo(W / 2 - 5, -H / 2 + 3);
+    ctx.lineTo(W / 2, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#23394d';
+    ctx.beginPath();
+    ctx.moveTo(-18, -H / 2 - 1);
+    ctx.lineTo(-10, -30);
+    ctx.lineTo(1, -30);
+    ctx.lineTo(1, -H / 2 - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(5, -30);
+    ctx.lineTo(12, -30);
+    ctx.lineTo(25, -H / 2 - 1);
+    ctx.lineTo(5, -H / 2 - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f5ead0';
+    _roundRect(ctx, 3, -27, 8, 3.5, 1.5);
+    ctx.fill();
+    ctx.fillStyle = '#fff0a0';
+    ctx.fillRect(W / 2 - 5, -7, 4, 4);
+    ctx.fillStyle = '#f04b43';
+    ctx.fillRect(-W / 2 + 1, -7, 4, 4);
+
+  } else if (spec.id === 'buggy') {
     // Body
     ctx.fillStyle = '#00e676';
     ctx.strokeStyle = '#142818';
@@ -2805,11 +2844,24 @@ function interpolatedBodyPose(body, alpha) {
   };
 }
 
-function drawWheel(w, alpha, spec) {
+function drawWheel(w, alpha, spec, wheelIndex) {
   const c = spec || (car && car.spec) || CFG.CAR;
   const r = c.WHEEL_R || CFG.CAR.WHEEL_R;
   const rimColor = c.rimColor || '#ceced4';
-  const pose = interpolatedBodyPose(w, alpha);
+  let pose = interpolatedBodyPose(w, alpha);
+  if (car && car.chassis) {
+    const cPose = interpolatedBodyPose(car.chassis, alpha);
+    const cos = Math.cos(cPose.angle), sin = Math.sin(cPose.angle);
+    const isRear = wheelIndex === 0 || w === car.wheelRear;
+    const ax = cPose.x + (isRear ? -c.WHEEL_X : c.WHEEL_X) * cos - c.WHEEL_Y * sin;
+    const ay = cPose.y + (isRear ? -c.WHEEL_X : c.WHEEL_X) * sin + c.WHEEL_Y * cos;
+    const dx = pose.x - ax, dy = pose.y - ay;
+    const latDev = dx * cos + dy * sin;
+    if (Math.abs(latDev) > 2.0) {
+      const exc = latDev > 0 ? (latDev - 2.0) : (latDev + 2.0);
+      pose = { x: pose.x - cos * exc, y: pose.y - sin * exc, angle: pose.angle };
+    }
+  }
   push();
   translate(pose.x, pose.y);
   rotate(pose.angle);
@@ -2858,7 +2910,13 @@ function drawSuspension(alpha) {
   const cos = Math.cos(pose.angle), sin = Math.sin(pose.angle);
   const wheels = [car.wheelRear, car.wheelFront];
   for (let i = 0; i < 2; i++) {
-    const wheelPose = interpolatedBodyPose(wheels[i], alpha);
+    let wheelPose = interpolatedBodyPose(wheels[i], alpha);
+    const dX0 = wheelPose.x - ax, dY0 = wheelPose.y - ay;
+    const latDev = dX0 * cos + dY0 * sin;
+    if (Math.abs(latDev) > 2.0) {
+      const exc = latDev > 0 ? (latDev - 2.0) : (latDev + 2.0);
+      wheelPose = { x: wheelPose.x - cos * exc, y: wheelPose.y - sin * exc, angle: wheelPose.angle };
+    }
     const axleX = i === 0 ? -spec.WHEEL_X : spec.WHEEL_X;
     const ax = pose.x + axleX * cos - spec.WHEEL_Y * sin;
     const ay = pose.y + axleX * sin + spec.WHEEL_Y * cos;
@@ -2983,8 +3041,8 @@ function drawCar(alpha = 1) {
     pop();
 
     drawSuspension(alpha);
-    drawGlobalWheel(car.wheelRear, alpha, art.wheel, spec, art.img);
-    drawGlobalWheel(car.wheelFront, alpha, art.wheel, spec, art.img);
+    drawGlobalWheel(car.wheelRear, alpha, art.wheel, spec, art.img, 0);
+    drawGlobalWheel(car.wheelFront, alpha, art.wheel, spec, art.img, 1);
 
     drawingContext.imageSmoothingEnabled = smoothing;
     drawingContext.imageSmoothingQuality = quality;
@@ -3144,8 +3202,28 @@ function drawCar(alpha = 1) {
     strokeWeight(2.5);
     line(-16, 4, -spec.WHEEL_X, 0);
 
+  } else if (spec.id === 'hillclimber') {
+    // ---- Compact Classic Hill Climber ----
+    stroke(38, 31, 34);
+    strokeWeight(2.5);
+    fill(217, 95, 36);
+    beginShape();
+    vertex(-W / 2, 1); vertex(-W / 2 + 7, -H / 2 + 1);
+    vertex(-22, -H / 2 + 1); vertex(-12, -34); vertex(13, -34);
+    vertex(29, -H / 2 + 1); vertex(W / 2 - 5, -H / 2 + 3);
+    vertex(W / 2, 1); endShape(CLOSE);
+    fill(35, 57, 77);
+    beginShape(); vertex(-18, -H / 2 - 1); vertex(-10, -30);
+    vertex(1, -30); vertex(1, -H / 2 - 1); endShape(CLOSE);
+    beginShape(); vertex(5, -30); vertex(12, -30);
+    vertex(25, -H / 2 - 1); vertex(5, -H / 2 - 1); endShape(CLOSE);
+    noStroke();
+    fill(255, 238, 182); rect(3, -27, 8, 3.5, 1.5);
+    fill(255, 240, 160); rect(W / 2 - 5, -7, 4, 4, 1);
+    fill(240, 75, 67); rect(-W / 2 + 1, -7, 4, 4, 1);
+
   } else {
-    // ---- Trail Jeep (Classic 4x4) ----
+    // ---- Original orange starter car ----
     stroke(30, 26, 40);
     strokeWeight(2.5);
     fill(255, 145, 0);
@@ -3193,12 +3271,38 @@ function drawCar(alpha = 1) {
   pop();
 
   drawSuspension(alpha);
-  drawWheel(car.wheelRear, alpha, spec);
-  drawWheel(car.wheelFront, alpha, spec);
+  drawWheel(car.wheelRear, alpha, spec, 0);
+  drawWheel(car.wheelFront, alpha, spec, 1);
 }
 
-function drawGlobalWheel(body, alpha, crop, spec, imgSource) {
-  const pose = interpolatedBodyPose(body, alpha);
+function drawGlobalWheel(body, alpha, crop, spec, imgSource, wheelIndex) {
+  let pose = interpolatedBodyPose(body, alpha);
+  // Visual Prismatic Alignment Guide (prevents sprite disconnect at steep angles/flips):
+  if (car && car.chassis && (spec || car.spec)) {
+    const sp = spec || car.spec;
+    const cPose = interpolatedBodyPose(car.chassis, alpha);
+    const cos = Math.cos(cPose.angle), sin = Math.sin(cPose.angle);
+    const isRear = wheelIndex === 0 || body === car.wheelRear;
+    const anchorLocalX = isRear ? -sp.WHEEL_X : sp.WHEEL_X;
+    const anchorLocalY = sp.WHEEL_Y;
+    const ax = cPose.x + anchorLocalX * cos - anchorLocalY * sin;
+    const ay = cPose.y + anchorLocalX * sin + anchorLocalY * cos;
+    // Unit vectors along and across the shock strut in world space
+    const strutX = -sin, strutY = cos;
+    const latX = cos, latY = sin;
+    const dx = pose.x - ax, dy = pose.y - ay;
+    // Constrain lateral deviation strictly within 2px of the shock absorber centerline
+    const lateralDist = dx * latX + dy * latY;
+    const maxLatSlack = 2.0;
+    if (Math.abs(lateralDist) > maxLatSlack) {
+      const excess = lateralDist > 0 ? (lateralDist - maxLatSlack) : (lateralDist + maxLatSlack);
+      pose = {
+        x: pose.x - latX * excess,
+        y: pose.y - latY * excess,
+        angle: pose.angle
+      };
+    }
+  }
   const r = (spec && spec.WHEEL_R) || CFG.CAR.WHEEL_R;
   const diameter = r * 2 * (spec.WHEEL_DRAW_SCALE || 1);
   const smoothing = drawingContext.imageSmoothingEnabled;
