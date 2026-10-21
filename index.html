@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="css/style.css?v=20261011-1">
 </head>
 <body>
-  <img id="car-sprites-source" src="assets/jeep.png" alt="" aria-hidden="true" hidden>
+  <img id="starter-car-sprites-source" src="assets/starter-car-sprites.png?v=20261021-1" alt="" aria-hidden="true" hidden>
   <img id="buggy-sprites-source" src="assets/dune_buggy.png" alt="" aria-hidden="true" hidden>
   <img id="moto-sprites-source" src="assets/motorcross_bike.png" alt="" aria-hidden="true" hidden>
   <img id="monster-sprites-source" src="assets/image.png" alt="" aria-hidden="true" hidden>
@@ -238,10 +238,10 @@
             <div class="showcase-banner">
               <div class="showcase-info">
                 <div class="showcase-header">
-                  <h3 id="showcase-vehicle-name">Trail Jeep</h3>
-                  <span id="showcase-class-badge" class="vehicle-class-badge">4x4 ALL-TERRAIN</span>
+                  <h3 id="showcase-vehicle-name">Starter Car</h3>
+                  <span id="showcase-class-badge" class="vehicle-class-badge">ORIGINAL STARTER</span>
                 </div>
-                <p id="showcase-vehicle-desc" class="showcase-desc">Classic olive-green 4x4 trail rig with reliable climbing traction</p>
+                <p id="showcase-vehicle-desc" class="showcase-desc">The original orange starter car with balanced, all-round handling</p>
                 
                 <!-- Paint Swatches Studio directly on Hero Showcase Stage -->
                 <div class="monster-skins-row" id="monster-skins-selector">
@@ -255,8 +255,8 @@
                     <div class="bar-track"><div class="bar-fill" id="showcase-spd-fill" style="width:70%"></div></div>
                   </div>
                   <div class="stat-bar-row" aria-label="Power">
-                    <div class="stat-row-top"><span class="stat-tag">🔥 POWER</span><output id="showcase-pwr-val">75</output></div>
-                    <div class="bar-track"><div class="bar-fill" id="showcase-pwr-fill" style="width:75%"></div></div>
+                    <div class="stat-row-top"><span class="stat-tag">🔥 POWER</span><output id="showcase-pwr-val">85</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-pwr-fill" style="width:85%"></div></div>
                   </div>
                   <div class="stat-bar-row" aria-label="Agility">
                     <div class="stat-row-top"><span class="stat-tag">🌀 AGILITY</span><output id="showcase-agl-val">75</output></div>
@@ -281,20 +281,37 @@
             <!-- Vehicles View (Selection Dock & Paint Studio) -->
             <div id="garage-vehicles-view" class="vehicle-list">
               <article class="vehicle-card" data-vehicle="climber">
-                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚙</span></div>
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚗</span></div>
                 <div class="vehicle-info">
                   <div class="vehicle-header">
-                    <h3>Trail Jeep</h3>
+                    <h3>Starter Car</h3>
                     <span class="vehicle-cost-badge free">FREE</span>
                   </div>
-                  <p>Classic olive-green 4x4 trail rig with reliable climbing traction</p>
+                  <p>Free original starter · balanced, all-round handling</p>
                   <div class="stat-bars">
                      <div class="stat-bar-row" aria-label="Speed 70"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div><output>70</output></div>
-                     <div class="stat-bar-row" aria-label="Power 75"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div><output>75</output></div>
+                     <div class="stat-bar-row" aria-label="Power 85"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
                      <div class="stat-bar-row" aria-label="Agility 75"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div><output>75</output></div>
                   </div>
                 </div>
                 <button id="btn-vehicle-climber" class="btn primary vehicle-action-btn" data-id="climber">SELECTED</button>
+              </article>
+
+              <article class="vehicle-card" data-vehicle="hillclimber">
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚗</span></div>
+                <div class="vehicle-info">
+                  <div class="vehicle-header">
+                    <h3>Hill Climber</h3>
+                    <span class="vehicle-cost-badge">400 🪙</span>
+                  </div>
+                  <p>Compact classic · quick pickup, planted tires, and steady landings</p>
+                  <div class="stat-bars">
+                    <div class="stat-bar-row" aria-label="Speed 68"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:68%"></div></div><output>68</output></div>
+                    <div class="stat-bar-row" aria-label="Power 79"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:79%"></div></div><output>79</output></div>
+                    <div class="stat-bar-row" aria-label="Agility 88"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:88%"></div></div><output>88</output></div>
+                  </div>
+                </div>
+                <button id="btn-vehicle-hillclimber" class="btn primary vehicle-action-btn" data-id="hillclimber">UNLOCK · 400 🪙</button>
               </article>
 
               <article class="vehicle-card" data-vehicle="monster">
@@ -414,11 +431,11 @@
   <script src="js/lib/p5.min.js"></script>
   <script src="js/lib/matter.min.js"></script>
   <!-- Game -->
-  <script src="js/config.js?v=20261011-4"></script>
+  <script src="js/config.js?v=20261021-7"></script>
   <script src="js/audio-data.js?v=20261007-4"></script>
   <script src="js/terrain.js?v=20261011-1"></script>
-  <script src="js/car.js?v=20261011-2"></script>
-  <script src="js/game.js?v=20261011-1"></script>
-  <script src="js/sketch.js?v=20261011-4"></script>
+  <script src="js/car.js?v=20261021-2"></script>
+  <script src="js/game.js?v=20261021-3"></script>
+  <script src="js/sketch.js?v=20261021-9"></script>
 </body>
 </html>

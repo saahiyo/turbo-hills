@@ -818,7 +818,8 @@ const Game = {
     const showcaseBtn = document.getElementById('showcase-action-btn');
 
     const archetypes = {
-      climber: '4x4 ALL-TERRAIN',
+      climber: 'ORIGINAL STARTER',
+      hillclimber: 'CLASSIC CLIMBER',
       monster: 'HEAVYWEIGHT TORQUE',
       buggy: 'LIGHTWEIGHT RACER',
       moto: 'ACROBATIC 2-WHEELER',

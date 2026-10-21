@@ -2228,8 +2228,70 @@ function drawTerrain() {
   drawTrackDetails(left, right);
   // ---- 6d. distance-based stage entrance checkpoints ----
   drawStageCheckpoints(left, right);
+  // ---- 6e. dynamic rope bridges (HCR BridgeBlock) ----
+  drawBridges(left, right);
   // ---- 6e. streamed sprite crust on top ----
   drawGroundSprites(count, bottom);
+}
+
+function drawBridges(left, right) {
+  if (!terrain || !terrain.bridges) return;
+  for (const br of terrain.bridges.values()) {
+    if (br.endX < left - 50 || br.startX > right + 50) continue;
+    push();
+
+    // 1. Suspension support ropes & steel cables
+    stroke('#475569');
+    strokeWeight(2.5);
+    noFill();
+    beginShape();
+    vertex(br.startX, br.startY - 18);
+    for (let p = 0; p < br.planks.length; p++) {
+      const pl = br.planks[p];
+      vertex(pl.position.x, pl.position.y - 14);
+    }
+    vertex(br.endX, br.endY - 18);
+    endShape();
+
+    // Vertical wire stays connecting top cable to wooden planks
+    stroke('#64748b');
+    strokeWeight(1.2);
+    for (let p = 0; p < br.planks.length; p += 2) {
+      const pl = br.planks[p];
+      line(pl.position.x, pl.position.y - 14, pl.position.x, pl.position.y);
+    }
+
+    // 2. Wooden bridge posts / piers at cliff edges
+    stroke('#271c19');
+    strokeWeight(4);
+    line(br.startX, br.startY + 25, br.startX, br.startY - 22);
+    line(br.endX, br.endY + 25, br.endX, br.endY - 22);
+
+    // 3. Articulated wooden planks
+    rectMode(CENTER);
+    for (let p = 0; p < br.planks.length; p++) {
+      const pl = br.planks[p];
+      push();
+      translate(pl.position.x, pl.position.y);
+      rotate(pl.angle);
+      // Dark wooden underside shadow
+      noStroke();
+      fill('#3e2723');
+      rect(0, 3, 24, 7, 2);
+      // Weathered wood plank face
+      fill(p % 2 === 0 ? '#8d6e63' : '#795548');
+      stroke('#271c19');
+      strokeWeight(1.6);
+      rect(0, 0, 23, 7, 1.5);
+      // Steel bolt rivets on plank edges
+      fill('#d7ccc8');
+      noStroke();
+      circle(-8, 0, 2);
+      circle(8, 0, 2);
+      pop();
+    }
+    pop();
+  }
 }
 
 function drawStageCheckpoints(left, right) {

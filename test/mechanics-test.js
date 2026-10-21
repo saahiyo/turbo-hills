@@ -186,5 +186,23 @@ function world() {
     String(rearState.impactOffset));
 }
 
+
+// HCR BridgeBlock: Dynamic articulated wooden suspension bridges spawn and link planks
+{
+  const w = world();
+  // Ensure chunks around chunk 6 (~720m) where the first bridge spawns
+  const chunkW = CFG.TERRAIN.SPACING * CFG.TERRAIN.POINTS_PER_CHUNK;
+  w.terrain.ensureAround(6 * chunkW + 100);
+  const hasBridges = w.terrain.bridges && w.terrain.bridges.size > 0;
+  let plankCount = 0;
+  for (const br of w.terrain.bridges.values()) {
+    plankCount += br.planks ? br.planks.length : 0;
+  }
+  failures += !check('BridgeBlock generates articulated suspension bridge with linked wooden planks',
+    hasBridges && plankCount >= 12,
+    'bridges=' + (w.terrain.bridges ? w.terrain.bridges.size : 0) + ' planks=' + plankCount
+  );
+}
+
 process.exit(failures ? 1 : 0);
 

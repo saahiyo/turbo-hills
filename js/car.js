@@ -154,8 +154,8 @@ class Car {
     if (pairs) {
       for (const pair of pairs) {
         if (!pair.isActive || !pair.collision || !pair.collision.supports.length) continue;
-        if ((pair.bodyA === wheel && pair.bodyB.label === 'terrain') ||
-            (pair.bodyB === wheel && pair.bodyA.label === 'terrain')) return true;
+        const other = pair.bodyA === wheel ? pair.bodyB : (pair.bodyB === wheel ? pair.bodyA : null);
+        if (other && (other.label === 'terrain' || other.label === 'bridge-plank')) return true;
       }
       return false;
     }
@@ -437,7 +437,7 @@ class Car {
         // A small landing assist is useful near the ground, but applying it
         // throughout a jump acts like invisible glue and flattens honest air
         // time.  Only assist while descending into a plausible landing zone.
-        if (airH > 28 && airH < 190 && this.chassis.velocity.y > 0.3 && Math.abs(dv) < 2.5) {
+        if (airH > 28 && airH < 190 && this.chassis.velocity.y > 0.1 && Math.abs(dv) < 2.5) {
           this.chassis.torque -= dv * 0.055;
           this.chassis.torque -= this.chassis.angularVelocity * 0.02;
         }

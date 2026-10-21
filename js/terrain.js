@@ -4,6 +4,7 @@ class Terrain {
     this.world = world;
     this.seed = seed >>> 0;
     this.chunks = new Map();
+    this.bridges = new Map();
     this.collected = new Set();
     this.S = CFG.TERRAIN.SPACING;
   }
@@ -84,6 +85,12 @@ class Terrain {
     const difficulty = lerp(T.MIN_HILL_SCALE, T.MAX_HILL_SCALE,
       smoothstep(T.DIFFICULTY_START, T.DIFFICULTY_END, x));
     let y = T.BASE_Y + h * grow * difficulty + this.authoredOffset(x);
+    const br = this.bridgeAt(x);
+    if (br) {
+      // Carve deep gorge/chasm directly under the suspension bridge
+      const gorgeDepth = 140 * Math.sin(br.t * Math.PI);
+      y += gorgeDepth;
+    }
     const flat = smoothstep(T.FLAT_RADIUS * 0.72, T.FLAT_RADIUS, x);
     y = T.BASE_Y + (y - T.BASE_Y) * flat;
     return y;
@@ -114,6 +121,20 @@ class Terrain {
 
   curvatureAt(x, sample = 12) {
     return (this.heightAt(x - sample) - 2 * this.heightAt(x) + this.heightAt(x + sample)) / (sample * sample);
+  }
+
+  bridgeAt(x) {
+    // Bridge occurs every 12 chunks (~150m interval) starting at chunk 6
+    const S = this.S;
+    const chunkW = S * CFG.TERRAIN.POINTS_PER_CHUNK;
+    const period = 12 * chunkW;
+    const offset = 6 * chunkW + 2 * S;
+    const span = 4 * S; // 256px, exactly 4 grid steps for seamless cliff transition
+    const rel = ((x - offset) % period + period) % period;
+    if (rel < span) {
+      return { startX: x - rel, endX: x - rel + span, t: rel / span, span };
+    }
+    return null;
   }
 
   biomeAt(x) {
@@ -225,6 +246,100 @@ class Terrain {
       }
     }
 
+    // HCR BridgeBlock: Dynamic articulated wooden suspension bridge
+    const br = this.bridgeAt(index * chunkW + chunkW * 0.5);
+    let bridgeObj = null;
+    if (br && !this.bridges.has(index)) {
+      // Create 12 linked wooden planks across the gorge
+      const numPlanks = 12;
+      const plankW = br.span / numPlanks;
+      const plankH = 10;
+      const startY = this.heightAt(br.startX) - 4;
+      const endY = this.heightAt(br.endX) - 4;
+      const planks = [];
+      const constraints = [];
+
+      for (let p = 0; p < numPlanks; p++) {
+        const u = (p + 0.5) / numPlanks;
+        const px = br.startX + u * br.span;
+        // Natural catenary sag in rest position
+        const sag = Math.sin(u * Math.PI) * 12;
+        const py = lerp(startY, endY, u) + sag;
+        const plank = M.Bodies.rectangle(px, py, plankW + 2, plankH, {
+          collisionFilter: { group: 0 },
+          density: 0.003,
+          friction: 0.9,
+          frictionStatic: 1.2,
+          restitution: 0.02,
+          chamfer: { radius: 2 },
+          label: 'bridge-plank'
+        });
+        planks.push(plank);
+      }
+
+      // Anchor left plank to left cliff
+      constraints.push(M.Constraint.create({
+        pointA: { x: br.startX, y: startY },
+        bodyB: planks[0],
+        pointB: { x: -plankW / 2, y: 0 },
+        stiffness: 0.95,
+        damping: 0.15,
+        length: 1
+      }));
+
+      // Link consecutive planks with tight revolute pin joints
+      for (let p = 0; p < numPlanks - 1; p++) {
+        constraints.push(M.Constraint.create({
+          bodyA: planks[p],
+          pointA: { x: plankW / 2, y: 0 },
+          bodyB: planks[p + 1],
+          pointB: { x: -plankW / 2, y: 0 },
+          stiffness: 0.95,
+          damping: 0.15,
+          length: 1
+        }));
+      }
+
+      // Anchor right plank to right cliff
+      constraints.push(M.Constraint.create({
+        bodyA: planks[numPlanks - 1],
+        pointA: { x: plankW / 2, y: 0 },
+        pointB: { x: br.endX, y: endY },
+        stiffness: 0.95,
+        damping: 0.15,
+        length: 1
+      }));
+
+      // Bending stiffness constraints across alternating planks (prevents sharp folding)
+      for (let p = 0; p < numPlanks - 2; p++) {
+        constraints.push(M.Constraint.create({
+          bodyA: planks[p],
+          bodyB: planks[p + 2],
+          stiffness: 0.55,
+          damping: 0.15,
+          length: plankW * 2
+        }));
+      }
+
+      // Suspension cable hanger stays from overhead catenary to planks
+      for (let p = 0; p < numPlanks; p++) {
+        const u = (p + 0.5) / numPlanks;
+        const cableY = lerp(startY, endY, u) - 75 + Math.sin(u * Math.PI) * 18;
+        constraints.push(M.Constraint.create({
+          pointA: { x: planks[p].position.x, y: cableY },
+          bodyB: planks[p],
+          pointB: { x: 0, y: 0 },
+          stiffness: 0.22,
+          damping: 0.10,
+          length: Math.abs(planks[p].position.y - cableY)
+        }));
+      }
+
+      bridgeObj = { planks, constraints, startX: br.startX, endX: br.endX, startY, endY };
+      this.bridges.set(index, bridgeObj);
+      M.Composite.add(this.world, [...planks, ...constraints]);
+    }
+
     const all = bodies.concat(collectibles);
     M.Composite.add(this.world, all);
     this.chunks.set(index, { bodies, collectibles });
@@ -246,6 +361,12 @@ class Terrain {
     if (!chunk) return;
     M.Composite.remove(this.world, chunk.bodies);
     M.Composite.remove(this.world, chunk.collectibles);
+    const br = this.bridges.get(index);
+    if (br) {
+      M.Composite.remove(this.world, br.planks);
+      M.Composite.remove(this.world, br.constraints);
+      this.bridges.delete(index);
+    }
     this.chunks.delete(index);
   }
 
