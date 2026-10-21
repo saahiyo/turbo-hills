@@ -2910,6 +2910,9 @@ function drawSuspension(alpha) {
   const cos = Math.cos(pose.angle), sin = Math.sin(pose.angle);
   const wheels = [car.wheelRear, car.wheelFront];
   for (let i = 0; i < 2; i++) {
+    const axleX = i === 0 ? -spec.WHEEL_X : spec.WHEEL_X;
+    const ax = pose.x + axleX * cos - spec.WHEEL_Y * sin;
+    const ay = pose.y + axleX * sin + spec.WHEEL_Y * cos;
     let wheelPose = interpolatedBodyPose(wheels[i], alpha);
     const dX0 = wheelPose.x - ax, dY0 = wheelPose.y - ay;
     const latDev = dX0 * cos + dY0 * sin;
@@ -2917,9 +2920,6 @@ function drawSuspension(alpha) {
       const exc = latDev > 0 ? (latDev - 2.0) : (latDev + 2.0);
       wheelPose = { x: wheelPose.x - cos * exc, y: wheelPose.y - sin * exc, angle: wheelPose.angle };
     }
-    const axleX = i === 0 ? -spec.WHEEL_X : spec.WHEEL_X;
-    const ax = pose.x + axleX * cos - spec.WHEEL_Y * sin;
-    const ay = pose.y + axleX * sin + spec.WHEEL_Y * cos;
     const dx = wheelPose.x - ax, dy = wheelPose.y - ay;
     const length = Math.hypot(dx, dy) || 1;
     const nx = -dy / length, ny = dx / length;
