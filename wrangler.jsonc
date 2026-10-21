@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "turbohills-landing",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "pages_build_output_dir": "./public",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

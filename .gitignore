@@ -27,3 +27,5 @@ hillclimb_apk/
 # Teamwork agent artifacts
 .agents/
 ORIGINAL_REQUEST.md
+
+.taste-skill/

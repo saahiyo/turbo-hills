@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "test": "node test/sim-test.js && node test/drive-test.js && node test/mechanics-test.js && node test/browser-test.js",
-    "start": "npx serve ."
+    "start": "npx serve .",
+    "deploy:pages": "wrangler pages deploy public --project-name turbo-hills --branch main"
   },
   "devDependencies": {
     "matter-js": "^0.20.0",

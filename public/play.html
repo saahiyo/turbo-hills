@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Turbo Hills — 2D Car Game</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="css/style.css?v=20261011-1">
+</head>
+<body>
+  <img id="starter-car-sprites-source" src="assets/starter-car-sprites.png?v=20261021-1" alt="" aria-hidden="true" hidden>
+  <img id="buggy-sprites-source" src="assets/dune_buggy.png" alt="" aria-hidden="true" hidden>
+  <img id="moto-sprites-source" src="assets/motorcross_bike.png" alt="" aria-hidden="true" hidden>
+  <img id="monster-sprites-source" src="assets/image.png" alt="" aria-hidden="true" hidden>
+  <img id="pickups-source" src="assets/pickups.png" alt="" aria-hidden="true" hidden>
+  <img id="terrain-source" src="assets/terrian.png" alt="" aria-hidden="true" hidden>
+  <img id="terrain-sprite-source" src="assets/85e2d720-c4b5-4694-b16b-f19658f4b9ef.png" alt="" aria-hidden="true" hidden>
+  <div id="app">
+    <!-- Simple Preloader Screen -->
+    <div id="screen-loader" class="preloader-overlay" role="progressbar" aria-label="Loading Turbo Hills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="simple-loader-card">
+        <h1 class="simple-loader-title">TURBO<span>HILLS</span></h1>
+        <div class="simple-loader-bar">
+          <div id="preloader-fill" class="simple-loader-fill" style="width: 0%"></div>
+        </div>
+        <div class="simple-loader-meta">
+          <span id="preloader-status">Loading...</span>
+          <span id="preloader-percent">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden" role="region" aria-label="Race telemetry">
+      <!-- Hill Climb Racing Clean Topbar -->
+      <div class="hcr-topbar">
+        <!-- Left: Fuel + Coins + Score -->
+        <!-- Left: Fuel + Nitro Meters + Coins + Score -->
+        <div class="hcr-top-left">
+          <div class="hcr-gauges-col">
+            <div class="hcr-fuel-gauge" title="Fuel">
+              <span class="hcr-fuel-icon">⛽</span>
+              <div class="hcr-fuel-track" role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div id="fuel-fill" class="fuel-fill" style="width: 100%;"></div>
+                <span id="fuel-value" class="hcr-fuel-text">100%</span>
+              </div>
+              <!-- Test / Diagnostic compatibility IDs -->
+              <span id="fuel-drain" class="hidden-diag">--/s</span>
+              <span id="fuel-eta" class="hcr-fuel-eta">--</span>
+            </div>
+
+            <!-- Turbo / Nitro Bar below Petrol Bar (visible on PC / wide viewports) -->
+            <div class="hcr-nitro-gauge nitro-wrap" title="Turbo / Nitro Boost (Hold SPACE / SHIFT)">
+              <span class="hcr-nitro-icon">⚡</span>
+              <div class="hcr-nitro-track nitro-bar" role="progressbar" aria-label="Nitro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div id="nitro-fill" class="nitro-fill" style="width: 100%;"></div>
+                <span id="nitro-bar-text" class="hcr-nitro-text">100%</span>
+              </div>
+              <div id="nitro-hint" class="hidden-diag"></div>
+            </div>
+          </div>
+
+          <div class="hcr-stat-pill coins" role="status">
+            <span class="hcr-coin-icon">🪙</span>
+            <span id="hud-coins" class="hcr-stat-val">0</span>
+          </div>
+
+          <div class="hcr-stat-pill gems" role="status">
+            <span class="hcr-gem-icon">💎</span>
+            <span id="hud-gems" class="hcr-stat-val">0</span>
+          </div>
+
+          <div class="hcr-stat-pill score" role="status">
+            <span class="hcr-score-icon">★</span>
+            <span id="hud-score" class="hcr-stat-val">0</span>
+          </div>
+        </div>
+
+        <!-- Center: Distance Track -->
+        <div class="hcr-top-center">
+          <div class="hcr-track-line">
+            <span class="hcr-track-star">★</span>
+            <div class="hcr-track-groove"></div>
+            <div class="hcr-dist-badge">
+              <span id="hud-distance">0</span><small>m</small>
+            </div>
+          </div>
+          <div id="hud-biome" class="hud-stage-pill">🌲 STG 1: GREEN HILLS</div>
+        </div>
+
+        <!-- Right: Best Record + Pause & Audio -->
+        <div class="hcr-top-right">
+          <div class="hcr-stat-pill best" role="status">
+            <span class="hcr-crown-icon">👑</span>
+            <span id="hud-best" class="hcr-stat-val">0</span><small>m</small>
+          </div>
+          <div class="hcr-actions">
+            <button id="btn-pause" class="hcr-icon-btn" type="button" aria-label="Pause race" title="Pause race (P)">❚❚</button>
+            <button id="btn-mute" class="hcr-icon-btn" type="button" aria-label="Mute sound" title="Mute sound (M)">♪</button>
+          </div>
+          <!-- Compatibility elements for test queries -->
+          <span id="hud-speed" class="hidden-diag">0</span>
+          <span id="speed-fill" class="hidden-diag"></span>
+        </div>
+      </div>
+
+      <!-- Compact Toast Popup -->
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- Stage Entrance Banner (Arcade Milestone Presentation) -->
+      <div id="stage-banner" class="stage-banner hidden" role="status" aria-live="polite">
+        <div id="stage-banner-tag" class="stage-banner-tag">STAGE ENTERED</div>
+        <div id="stage-banner-title" class="stage-banner-title">MOON VALLEY</div>
+        <div id="stage-banner-sub" class="stage-banner-sub">0.46G GRAVITY · 1.95x COINS</div>
+      </div>
+    </div>
+
+    <!-- Touch controls (shown on touch devices) -->
+    <div id="touch-controls" class="hidden">
+      <!-- Authentic Stamped Metal Pedals: BRAKE (Left) -->
+      <div id="btn-brake" class="hcr-pedal brake" role="button" aria-label="Brake and reverse">
+        <div class="pedal-plate">
+          <div class="pedal-holes">
+            <i></i><i></i>
+            <i></i><i></i>
+            <i></i><i></i>
+          </div>
+          <div class="pedal-text">BRAKE</div>
+        </div>
+        <div class="pedal-stem"></div>
+      </div>
+
+      <!-- Dashboard Cluster (Center: NOS Bottle + RPM Gauge + Speed Gauge) -->
+      <div class="hcr-dashboard-cluster">
+        <!-- Nitro NOS Bottle Button -->
+        <div id="btn-boost" class="hcr-nos-bottle" role="button" aria-label="Nitro boost">
+          <div class="nos-mount-base"></div>
+          <div class="nos-canister">
+            <div class="nos-valve">
+              <div class="nos-gauge-dial"></div>
+            </div>
+            <div class="nos-body"></div>
+          </div>
+          <span id="nitro-value" class="nos-psi">0</span>
+        </div>
+
+        <!-- Authentic Arched RPM Gauge -->
+        <div class="hcr-gauge rpm">
+          <div class="gauge-face">
+            <div class="gauge-ticks"></div>
+            <div class="gauge-redline"></div>
+            <div id="rpm-needle" class="gauge-needle"></div>
+            <div class="gauge-cap"></div>
+            <span class="gauge-name">RPM</span>
+          </div>
+        </div>
+
+        <!-- Authentic Arched Speed Gauge -->
+        <div class="hcr-gauge speed">
+          <div class="gauge-face">
+            <div class="gauge-ticks"></div>
+            <div class="gauge-redline"></div>
+            <div id="speed-needle" class="gauge-needle"></div>
+            <div class="gauge-cap"></div>
+            <span class="gauge-name">SPEED</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Authentic Stamped Metal Pedals: GAS (Right) -->
+      <div id="btn-gas" class="hcr-pedal gas" role="button" aria-label="Accelerate">
+        <div class="pedal-plate">
+          <div class="pedal-holes">
+            <i></i><i></i>
+            <i></i><i></i>
+            <i></i><i></i>
+          </div>
+          <div class="pedal-text">GAS</div>
+        </div>
+        <div class="pedal-stem"></div>
+      </div>
+
+      <!-- Retained for DOM ID and testing compatibility -->
+      <div class="touch-pad lean hidden-diag" style="display:none !important;">
+        <button id="btn-tilt-back" type="button"></button>
+        <button id="btn-tilt-fwd" type="button"></button>
+      </div>
+    </div>
+
+    <!-- Main menu -->
+    <div id="screen-menu" class="overlay">
+      <div class="panel menu-panel">
+        <p class="eyebrow"><span></span> OUTDOOR RALLY SERIES <span></span></p>
+        <h1 class="title">TURBO<span>HILLS</span></h1>
+        <p class="tagline">Find your line. Chase the horizon. Bring it home.</p>
+       <div class="record-strip" role="status" aria-label="Personal best score"><span>PERSONAL BEST</span><strong><b id="menu-best">0</b> <small>POINTS</small></strong></div>
+        <button id="btn-start" class="btn primary">▶ PLAY</button>
+        <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> 🪙 · <span id="menu-gems">0</span> 💎</button>
+        <p class="fine-print">Collect tokens & gems · refuel at the trail · keep your wheels down</p>
+      </div>
+    </div>
+
+    <!-- Full-Fledged Garage Screen -->
+    <div id="screen-garage" class="garage-screen hidden">
+      <div class="garage-container">
+        <!-- Top Bar -->
+        <header class="garage-topbar">
+          <div class="garage-brand">
+            <span class="garage-badge">🏁 16-BIT WORKSHOP</span>
+            <h2>GARAGE SHOWROOM</h2>
+          </div>
+          <div class="garage-top-stats">
+            <div class="wallet-badge"><span class="wallet-icon">🪙</span> <strong id="garage-wallet">0</strong> <small>COINS</small></div>
+            <div class="wallet-badge gems-badge"><span class="wallet-icon">💎</span> <strong id="garage-gems">0</strong> <small>GEMS</small></div>
+          </div>
+          <div class="garage-top-actions">
+            <button id="btn-garage-back" class="btn ghost btn-sm">◀ MENU</button>
+            <button id="btn-garage-race" class="btn primary btn-sm">▶ DRIVE</button>
+            <button id="btn-garage-close" class="garage-close-btn" type="button" aria-label="Close Garage" title="Close Garage (ESC)">✕</button>
+          </div>
+        </header>
+
+        <!-- Garage Main Split Body -->
+        <div class="garage-body">
+          <!-- Main Showroom Showcase Stage -->
+          <section class="garage-showcase">
+            <div class="showcase-stage">
+              <div class="stage-lighting"></div>
+              <button id="btn-prev-vehicle" class="stage-nav-btn prev" type="button" aria-label="Previous vehicle">◀</button>
+              <div class="stage-turntable">
+                <canvas id="garage-car-canvas" width="520" height="220"></canvas>
+                <div class="turntable-pedestal">
+                  <span class="pedestal-hazard"></span>
+                </div>
+              </div>
+              <button id="btn-next-vehicle" class="stage-nav-btn next" type="button" aria-label="Next vehicle">▶</button>
+            </div>
+
+            <div class="showcase-banner">
+              <div class="showcase-info">
+                <div class="showcase-header">
+                  <h3 id="showcase-vehicle-name">Starter Car</h3>
+                  <span id="showcase-class-badge" class="vehicle-class-badge">ORIGINAL STARTER</span>
+                </div>
+                <p id="showcase-vehicle-desc" class="showcase-desc">The original orange starter car with balanced, all-round handling</p>
+                
+                <!-- Paint Swatches Studio directly on Hero Showcase Stage -->
+                <div class="monster-skins-row" id="monster-skins-selector">
+                  <span class="skins-label">PAINT JOB:</span>
+                  <div class="skins-swatches" id="monster-skins-swatches"></div>
+                </div>
+
+                <div class="showcase-stat-bars" id="showcase-stat-bars">
+                  <div class="stat-bar-row" aria-label="Speed">
+                    <div class="stat-row-top"><span class="stat-tag">⚡ SPEED</span><output id="showcase-spd-val">70</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-spd-fill" style="width:70%"></div></div>
+                  </div>
+                  <div class="stat-bar-row" aria-label="Power">
+                    <div class="stat-row-top"><span class="stat-tag">🔥 POWER</span><output id="showcase-pwr-val">85</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-pwr-fill" style="width:85%"></div></div>
+                  </div>
+                  <div class="stat-bar-row" aria-label="Agility">
+                    <div class="stat-row-top"><span class="stat-tag">🌀 AGILITY</span><output id="showcase-agl-val">75</output></div>
+                    <div class="bar-track"><div class="bar-fill" id="showcase-agl-fill" style="width:75%"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="showcase-action">
+                <button id="showcase-action-btn" class="btn primary showcase-main-btn" type="button">SELECTED ✓</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Selection & Upgrades Panel -->
+          <div class="garage-content-panel">
+            <!-- Garage Navigation Tabs -->
+            <div class="garage-tabs">
+              <button id="tab-vehicles" class="tab-btn active" type="button">🚗 FLEET ROSTER</button>
+              <button id="tab-upgrades" class="tab-btn" type="button">⚙️ WORKSHOP UPGRADES</button>
+            </div>
+
+            <!-- Vehicles View (Selection Dock & Paint Studio) -->
+            <div id="garage-vehicles-view" class="vehicle-list">
+              <article class="vehicle-card" data-vehicle="climber">
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚗</span></div>
+                <div class="vehicle-info">
+                  <div class="vehicle-header">
+                    <h3>Starter Car</h3>
+                    <span class="vehicle-cost-badge free">FREE</span>
+                  </div>
+                  <p>Free original starter · balanced, all-round handling</p>
+                  <div class="stat-bars">
+                     <div class="stat-bar-row" aria-label="Speed 70"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div><output>70</output></div>
+                     <div class="stat-bar-row" aria-label="Power 85"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
+                     <div class="stat-bar-row" aria-label="Agility 75"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:75%"></div></div><output>75</output></div>
+                  </div>
+                </div>
+                <button id="btn-vehicle-climber" class="btn primary vehicle-action-btn" data-id="climber">SELECTED</button>
+              </article>
+
+              <article class="vehicle-card" data-vehicle="hillclimber">
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚗</span></div>
+                <div class="vehicle-info">
+                  <div class="vehicle-header">
+                    <h3>Hill Climber</h3>
+                    <span class="vehicle-cost-badge">400 🪙</span>
+                  </div>
+                  <p>Compact classic · quick pickup, planted tires, and steady landings</p>
+                  <div class="stat-bars">
+                    <div class="stat-bar-row" aria-label="Speed 68"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:68%"></div></div><output>68</output></div>
+                    <div class="stat-bar-row" aria-label="Power 79"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:79%"></div></div><output>79</output></div>
+                    <div class="stat-bar-row" aria-label="Agility 88"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:88%"></div></div><output>88</output></div>
+                  </div>
+                </div>
+                <button id="btn-vehicle-hillclimber" class="btn primary vehicle-action-btn" data-id="hillclimber">UNLOCK · 400 🪙</button>
+              </article>
+
+              <article class="vehicle-card" data-vehicle="monster">
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🛻</span></div>
+                <div class="vehicle-info">
+                  <div class="vehicle-header">
+                    <h3>Monster Crusher</h3>
+                    <span class="vehicle-cost-badge">250 🪙</span>
+                  </div>
+                  <p>Giant 36px bouncy tires & massive torque</p>
+                  <div class="stat-bars">
+                     <div class="stat-bar-row" aria-label="Speed 65"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
+                     <div class="stat-bar-row" aria-label="Power 95"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
+                     <div class="stat-bar-row" aria-label="Agility 85"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
+                  </div>
+                </div>
+                <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 250 🪙</button>
+              </article>
+
+              <article class="vehicle-card" data-vehicle="buggy">
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🏎️</span></div>
+                <div class="vehicle-info">
+                  <div class="vehicle-header">
+                    <h3>Dune Buggy</h3>
+                    <span class="vehicle-cost-badge">500 🪙</span>
+                  </div>
+                  <p>Lightweight speed demon with high air agility</p>
+                  <div class="stat-bars">
+                     <div class="stat-bar-row" aria-label="Speed 95"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
+                     <div class="stat-bar-row" aria-label="Power 65"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
+                     <div class="stat-bar-row" aria-label="Agility 80"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
+                  </div>
+                </div>
+                <button id="btn-vehicle-buggy" class="btn primary vehicle-action-btn" data-id="buggy">UNLOCK · 500 🪙</button>
+              </article>
+
+              <article class="vehicle-card" data-vehicle="moto">
+                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🏍️</span></div>
+                <div class="vehicle-info">
+                  <div class="vehicle-header">
+                    <h3>Motocross Pro</h3>
+                    <span class="vehicle-cost-badge">750 🪙</span>
+                  </div>
+                  <p>Ultra agile 2-wheeler for insane flips</p>
+                  <div class="stat-bars">
+                     <div class="stat-bar-row" aria-label="Speed 85"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
+                     <div class="stat-bar-row" aria-label="Power 80"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
+                     <div class="stat-bar-row" aria-label="Agility 95"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
+                  </div>
+                </div>
+                <button id="btn-vehicle-moto" class="btn primary vehicle-action-btn" data-id="moto">UNLOCK · 750 🪙</button>
+              </article>
+            </div>
+
+            <!-- Upgrades View -->
+            <div id="garage-upgrades-view" class="upgrade-list hidden">
+              <article class="upgrade-card">
+                <div class="upgrade-icon">⚙️</div>
+                <div class="upgrade-copy"><h3>Engine</h3><p>More torque for climbing steep hills.</p><div class="upgrade-meta"><span id="engine-level" class="upgrade-level"></span><span class="upgrade-pips" id="engine-pips"><i></i><i></i><i></i></span></div></div>
+                <button id="buy-engine" class="btn primary upgrade-buy"></button>
+              </article>
+              <article class="upgrade-card">
+                <div class="upgrade-icon">⛽</div>
+                <div class="upgrade-copy"><h3>Fuel tank</h3><p>Start each run with more fuel.</p><div class="upgrade-meta"><span id="tank-level" class="upgrade-level"></span><span class="upgrade-pips" id="tank-pips"><i></i><i></i><i></i></span></div></div>
+                <button id="buy-tank" class="btn primary upgrade-buy"></button>
+              </article>
+              <article class="upgrade-card">
+                <div class="upgrade-icon">〰️</div>
+                <div class="upgrade-copy"><h3>Suspension</h3><p>Higher suspension gives more ground clearance, hopping power, and impact damping.</p><div class="upgrade-meta"><span id="suspension-level" class="upgrade-level"></span><span class="upgrade-pips" id="suspension-pips"><i></i><i></i><i></i></span></div></div>
+                <button id="buy-suspension" class="btn primary upgrade-buy"></button>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause -->
+    <div id="screen-pause" class="overlay hidden">
+      <div class="panel small">
+        <h2>PAUSED</h2>
+        <div class="pause-readout" aria-label="Current race stats"><span><b id="pause-distance">0</b><small>DISTANCE</small></span><span><b id="pause-score">0</b><small>SCORE</small></span><span><b id="pause-fuel">100%</b><small>FUEL</small></span></div>
+        <button id="btn-resume" class="btn primary">RESUME</button>
+        <button id="btn-quit" class="btn ghost">MAIN MENU</button>
+      </div>
+    </div>
+
+    <!-- Game over -->
+    <div id="screen-over" class="overlay hidden">
+      <div class="panel small">
+        <h2 id="over-title">WRECKED!</h2>
+        <p id="over-reason" class="over-reason"></p>
+         <div class="stats" role="group" aria-label="Race results">
+          <div class="stat"><span class="stat-label">Distance</span><span id="over-distance" class="stat-value">0 m</span></div>
+          <div class="stat"><span class="stat-label">Coins</span><span id="over-coins" class="stat-value">0</span></div>
+          <div class="stat"><span class="stat-label">Gems</span><span id="over-gems" class="stat-value">0 💎</span></div>
+          <div class="stat"><span class="stat-label">Score</span><span id="over-score" class="stat-value">0</span></div>
+          <div class="stat best"><span class="stat-label">Best</span><span id="over-best" class="stat-value">0</span></div>
+          <div class="stat combo-stat"><span class="stat-label">Best combo</span><span id="over-combo" class="stat-value">x1.0</span></div>
+        </div>
+        <div id="new-best" class="new-best hidden">🏆 NEW BEST!</div>
+        <button id="btn-retry" class="btn primary">↻ RETRY</button>
+        <button id="btn-menu" class="btn ghost">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotate-prompt" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱</div>
+      <h2>Rotate your phone</h2>
+      <p>Turbo Hills plays best in landscape mode.</p>
+    </div>
+  </div>
+
+  <!-- Libraries (bundled offline for mobile & APK) -->
+  <script src="js/lib/p5.min.js"></script>
+  <script src="js/lib/matter.min.js"></script>
+  <!-- Game -->
+  <script src="js/config.js?v=20261021-7"></script>
+  <script src="js/audio-data.js?v=20261007-4"></script>
+  <script src="js/terrain.js?v=20261011-1"></script>
+  <script src="js/car.js?v=20261021-2"></script>
+  <script src="js/game.js?v=20261021-3"></script>
+  <script src="js/sketch.js?v=20261021-9"></script>
+</body>
+</html>
+

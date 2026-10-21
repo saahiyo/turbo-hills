@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Turbo Hills — 2D Arcade Hill Climb Racing Game</title>
+  <meta name="description" content="A physics-driven 2D side-scrolling hill climb racer. Procedural hills, authentic suspension, fuel budget management, and zero telemetry. Download the Android APK.">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <meta property="og:title" content="Turbo Hills — 2D Arcade Hill Climb Racing">
+  <meta property="og:description" content="Physics-driven 2D hill climb racer with procedural terrain and zero-g stunt air physics.">
+  <meta property="og:image" content="assets/icon.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Turbo Hills — 2D Arcade Hill Climb Racing">
+  <meta name="twitter:description" content="Physics-driven 2D hill climb racer with procedural terrain and zero-g stunt air physics.">
+  <meta name="twitter:image" content="assets/icon.png">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f5f5f7;
+      --surface-subtle: #ffffff;
+      --border-subtle: rgba(0, 0, 0, 0.06);
+      --text-main: #1d1d1f;
+      --text-muted: #515154;
+      --text-dim: #636366;
+      --btn-bg: #000000;
+      --btn-bg-hover: #1d1d1f;
+      --btn-ink: #ffffff;
+      --accent-blue: #0066cc;
+      --container-max: 680px;
+      --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: var(--bg);
+      padding: 20px 20px 88px;
+    }
+
+    /* Apple-style Translucent Floating Navigation Bar */
+    .nav-wrapper {
+      position: sticky;
+      top: 14px;
+      z-index: 100;
+      width: 100%;
+      max-width: var(--container-max);
+      display: flex;
+      justify-content: center;
+      margin-bottom: 48px;
+    }
+
+    .nav-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px 8px 12px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 9999px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .nav-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      object-fit: cover;
+      display: block;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .nav-title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-main);
+    }
+
+    .nav-socials {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-social-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.15s ease, background-color 0.15s ease, transform 100ms var(--ease-spring);
+    }
+
+    .nav-social-btn:hover {
+      color: var(--text-main);
+      background-color: rgba(0, 0, 0, 0.05);
+    }
+
+    .nav-social-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Max-width container */
+    .page-wrap {
+      width: 100%;
+      max-width: var(--container-max);
+    }
+
+    /* Hero section */
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 52px;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 1.4rem + 3.8vw, 3.85rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      color: var(--text-main);
+      text-wrap: balance;
+      margin-bottom: 18px;
+    }
+
+    .hero-lead {
+      font-size: clamp(1.0625rem, 0.95rem + 0.35vw, 1.25rem);
+      line-height: 1.5;
+      color: var(--text-muted);
+      max-width: 540px;
+      text-wrap: pretty;
+      margin-bottom: 30px;
+    }
+
+    /* Refined Apple Hero CTA */
+    .hero-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      margin-bottom: 44px;
+    }
+
+    .btn-download-apple {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 26px;
+      background-color: var(--btn-bg);
+      color: var(--btn-ink);
+      border-radius: 9999px;
+      text-decoration: none;
+      font-size: 0.96875rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      transition: background-color 0.15s ease, transform 100ms var(--ease-spring), opacity 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-download-apple:hover {
+      background-color: var(--btn-bg-hover);
+      opacity: 0.94;
+    }
+
+    .btn-download-apple:active {
+      transform: scale(0.97);
+    }
+
+    .btn-size-badge {
+      font-size: 0.8125rem;
+      font-weight: 400;
+      opacity: 0.65;
+      letter-spacing: normal;
+    }
+
+    .btn-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      stroke: var(--btn-ink);
+    }
+
+    .hero-download-meta {
+      font-size: 0.8125rem;
+      color: var(--text-dim);
+      font-weight: 400;
+      letter-spacing: -0.005em;
+    }
+
+    .secondary-actions-group {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .secondary-link {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--accent-blue);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: opacity 0.15s ease;
+    }
+
+    .secondary-link:hover {
+      opacity: 0.8;
+      text-decoration: underline;
+    }
+
+    .secondary-link.github-sublink {
+      color: var(--text-muted);
+    }
+
+    .secondary-link.github-sublink:hover {
+      color: var(--text-main);
+    }
+
+    .secondary-sep {
+      color: rgba(0, 0, 0, 0.2);
+      font-size: 0.65rem;
+    }
+
+    /* Real Image Plate */
+    .plate {
+      width: 100%;
+      border-radius: 20px;
+      background-color: var(--surface);
+      overflow: hidden;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    .plate img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .plate-caption {
+      text-align: center;
+      font-size: 0.8125rem;
+      color: var(--text-dim);
+      margin-bottom: 60px;
+    }
+
+    /* Content sections with Apple elevated light cards */
+    .section-block {
+      background-color: var(--surface);
+      border-radius: 22px;
+      padding: 38px 32px;
+      margin-bottom: 28px;
+    }
+
+    h2 {
+      font-size: 1.625rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      color: var(--text-main);
+      text-wrap: balance;
+      margin-bottom: 16px;
+    }
+
+    p {
+      color: var(--text-muted);
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      margin-bottom: 16px;
+      text-wrap: pretty;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Vehicle Showcase */
+    .vehicle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .vehicle-unit {
+      background-color: var(--surface-subtle);
+      border-radius: 14px;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .vehicle-unit img {
+      width: 100%;
+      height: 56px;
+      object-fit: contain;
+    }
+
+    .vehicle-unit-name {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .vehicle-unit-sub {
+      font-size: 0.8125rem;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+
+    /* Clean Specifications Table */
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+      font-size: 0.9375rem;
+    }
+
+    .spec-table tr:not(:last-child) {
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .spec-table td {
+      padding: 14px 4px;
+    }
+
+    .spec-table td:first-child {
+      color: var(--text-muted);
+      font-weight: 500;
+      width: 42%;
+    }
+
+    .spec-table td:last-child {
+      color: var(--text-main);
+      font-weight: 600;
+      text-align: right;
+    }
+
+    /* Installation Steps */
+    .steps-chain {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .step-node {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .step-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-main);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .step-info {
+      font-size: 0.96875rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .step-info strong {
+      color: var(--text-main);
+    }
+
+
+
+    /* Footer */
+    footer {
+      width: 100%;
+      max-width: var(--container-max);
+      padding-top: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.8125rem;
+      color: var(--text-dim);
+    }
+
+    .footer-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .footer-dot {
+      opacity: 0.4;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    footer a:hover {
+      color: var(--text-main);
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      .btn-download-apple, .nav-social-btn {
+        transition: none !important;
+        transform: none !important;
+      }
+    }
+
+    @media (max-width: 580px) {
+      body {
+        padding: 16px 16px 64px;
+      }
+
+      .nav-wrapper {
+        top: 10px;
+        margin-bottom: 36px;
+      }
+
+      .nav-title {
+        display: none;
+      }
+
+      h1 {
+        font-size: 2.15rem;
+      }
+
+      .btn-download-apple {
+        padding: 12px 22px;
+        font-size: 0.90625rem;
+      }
+
+      .vehicle-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .section-block {
+        padding: 28px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Apple Translucent Floating Header Capsule -->
+  <div class="nav-wrapper">
+    <header class="nav-bar">
+      <a href="#" class="nav-brand">
+        <img src="assets/icon.png" alt="Turbo Hills Logo" class="nav-icon" width="32" height="32">
+        <span class="nav-title">Turbo Hills</span>
+      </a>
+      <div class="nav-socials">
+        <a href="https://github.com/saahiyo/turbo-hills" target="_blank" rel="noopener noreferrer" class="nav-social-btn" aria-label="GitHub Repository" title="GitHub">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path>
+          </svg>
+        </a>  
+        <a href="https://x.com/Saahiyo75" target="_blank" rel="noopener noreferrer" class="nav-social-btn" aria-label="Developer on X" title="Developer on X">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+          </svg>
+        </a>
+        <a href="mailto:shakir.ansarii075@gmail.com" class="nav-social-btn" aria-label="Email Developer" title="Email Developer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+        </a>
+      </div>
+    </header>
+  </div>
+
+  <main class="page-wrap">
+    <!-- Hero Header -->
+    <section class="hero">
+      <h1>Hill climb racing with honest physics</h1>
+
+      <p class="hero-lead">
+        Drive procedural terrain, budget 24 seconds of fuel, and tune your suspension before gravity takes over.
+      </p>
+
+      <!-- Only One CTA Button -->
+      <div class="hero-actions">
+        <a href="TurboHills.apk" class="btn-download-apple" role="button" download="TurboHills.apk">
+          <span>Download TurboHills.apk</span>
+          <span class="btn-size-badge">16.3 MB</span>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </a>
+
+        <div class="hero-download-meta">Version 1.2.0 • Android 7.0+ • Pure Offline</div>
+
+        <a href="./play.html" class="secondary-link">Play in Browser →</a>
+      </div>
+    </section>
+
+    <!-- Visual Showcase: Gameplay Plate -->
+    <figure class="plate">
+      <img src="assets/preview-gameplay.png" alt="Turbo Hills gameplay preview showing steep hill ascent" width="680" height="382" loading="eager">
+    </figure>
+    <div class="plate-caption">Procedural terrain with real-time fuel, tilt telemetry, and suspension compression.</div>
+
+    <!-- Section 1: The Fuel Mechanic -->
+    <section class="section-block">
+      <h2>Twenty-four seconds of pedal</h2>
+      <p>
+        A full tank provides roughly 24 seconds of continuous throttle. Fuel cans spawn along the hills, but each can restores slightly less fuel than you burned reaching it.
+      </p>
+      <p>
+        Keep your foot pinned up every slope and your tank runs dry before kilometer two. Long runs demand throttle discipline: feathering the gas up crests, coasting on downhills, and letting momentum carry your speed.
+      </p>
+    </section>
+
+    <!-- Section 2: Physics Dynamics -->
+    <section class="section-block">
+      <h2>Suspension that flexes and bites</h2>
+      <p>
+        Chassis dynamics run on rigid-body physics with independent two-wheel suspension. Front and rear springs compress under torque and rebound over washboard ridges.
+      </p>
+      <p>
+        In mid-air, pitch controls let you level out for smooth landings or rotate into front and back flips for point multipliers. Touch the driver helmet against any rock or ridge, and the run ends on the spot.
+      </p>
+    </section>
+
+    <!-- Visual Showcase: Garage Showroom -->
+    <figure class="plate">
+      <img src="assets/preview-garage.png" alt="Garage upgrade screen showing vehicle tuning and statistics" width="680" height="382" loading="lazy">
+    </figure>
+    <div class="plate-caption">The garage: upgrade engine displacement, fuel cell, suspension damping, and tire grip.</div>
+
+    <!-- Section 3: Garage & Vehicles -->
+    <section class="section-block">
+      <h2>Four vehicle classes to wrench</h2>
+      <p>
+        Collect coins across rolling pastures, red canyon crags, and alpine snow to tune four core components: engine displacement, fuel cell volume, suspension stiffness, and tire grip.
+      </p>
+
+      <div class="vehicle-grid">
+        <div class="vehicle-unit">
+          <img src="assets/jeep.png" alt="4x4 Climber vehicle illustration" width="120" height="56" loading="lazy">
+          <div class="vehicle-unit-name">4x4 Climber</div>
+          <div class="vehicle-unit-sub">Balanced travel, forgiving wheelbase.</div>
+        </div>
+        <div class="vehicle-unit">
+          <img src="assets/motorcross_bike.png" alt="Motocross Bike vehicle illustration" width="120" height="56" loading="lazy">
+          <div class="vehicle-unit-name">Motocross Bike</div>
+          <div class="vehicle-unit-sub">Lightweight with twitchy air rotation.</div>
+        </div>
+        <div class="vehicle-unit">
+          <img src="assets/dune_buggy.png" alt="Dune Buggy vehicle illustration" width="120" height="56" loading="lazy">
+          <div class="vehicle-unit-name">Dune Buggy</div>
+          <div class="vehicle-unit-sub">Wide stance with long-stroke dampers.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Specifications Table -->
+    <section class="section-block">
+      <h2>Technical specifications</h2>
+      <table class="spec-table">
+        <tbody>
+          <tr>
+            <td>Package name</td>
+            <td>TurboHills.apk</td>
+          </tr>
+          <tr>
+            <td>File size</td>
+            <td>16.3 MB</td>
+          </tr>
+          <tr>
+            <td>Compatibility</td>
+            <td>Android 7.0 (Nougat) or newer</td>
+          </tr>
+          <tr>
+            <td>Audio engine</td>
+            <td>Original 16-bit sound FX suite</td>
+          </tr>
+          <tr>
+            <td>Offline capability</td>
+            <td>100% offline (all assets self-contained)</td>
+          </tr>
+          <tr>
+            <td>Open source</td>
+            <td>saahiyo/turbo-hills on GitHub</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Section 5: Installation Guide -->
+    <section class="section-block">
+      <h2>Installing on Android</h2>
+      <p>
+        Turbo Hills is distributed directly as a self-contained APK without middleman app store requirements:
+      </p>
+      <div class="steps-chain">
+        <div class="step-node">
+          <span class="step-badge">1</span>
+          <div class="step-info">Tap <strong>Download TurboHills.apk</strong> to save the package.</div>
+        </div>
+        <div class="step-node">
+          <span class="step-badge">2</span>
+          <div class="step-info">Open your device's <strong>Downloads</strong> drawer and tap the APK file.</div>
+        </div>
+        <div class="step-node">
+          <span class="step-badge">3</span>
+          <div class="step-info">When prompted by Android, select <strong>Allow from this source</strong>.</div>
+        </div>
+        <div class="step-node">
+          <span class="step-badge">4</span>
+          <div class="step-info">Tap <strong>Install</strong>, launch the app, and start driving.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <div class="footer-meta">
+        <span>Turbo Hills &copy; 2026</span>
+        <span class="footer-dot">•</span>
+        <span>Developer <a href="https://github.com/saahiyo" target="_blank" rel="noopener noreferrer">@saahiyo</a></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/saahiyo/turbo-hills" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://x.com/Saahiyo75" target="_blank" rel="noopener noreferrer">X</a>
+        <a href="mailto:shakir.ansarii075@gmail.com">Contact</a>
+        <a href="TurboHills.apk" download>Direct APK Mirror</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
