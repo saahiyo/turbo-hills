@@ -160,6 +160,36 @@
       margin-bottom: 18px;
     }
 
+    .hero-badge-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      margin: 0 0.16em;
+      position: relative;
+      top: -0.05em;
+      line-height: 1;
+    }
+
+    .hero-badge-img {
+      width: clamp(44px, 1.12em, 76px);
+      height: clamp(44px, 1.12em, 76px);
+      object-fit: cover;
+      border-radius: 18px;
+      transform: rotate(-6deg);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.08);
+      border: 2px solid #ffffff;
+      outline: 1px solid rgba(0, 0, 0, 0.06);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+      display: block;
+      user-select: none;
+    }
+
+    .hero-badge-wrap:hover .hero-badge-img {
+      transform: rotate(0deg) scale(1.12);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+    }
+
     .hero-lead {
       font-size: clamp(1.0625rem, 0.95rem + 0.35vw, 1.25rem);
       line-height: 1.5;
@@ -538,7 +568,13 @@
   <main class="page-wrap">
     <!-- Hero Header -->
     <section class="hero">
-      <h1>Hill climb racing with honest physics</h1>
+      <h1>
+        Hill climb
+        <span class="hero-badge-wrap" aria-hidden="true">
+          <img src="assets/between.png" alt="Turbo Hills Buggy" class="hero-badge-img" width="76" height="76" loading="eager">
+        </span>
+        racing with honest physics
+      </h1>
 
       <p class="hero-lead">
         Drive procedural terrain, budget 24 seconds of fuel, and tune your suspension before gravity takes over.
