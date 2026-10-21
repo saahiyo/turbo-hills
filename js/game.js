@@ -373,20 +373,7 @@ class SoundFX {
   }
 
   thump(severity, damperVelocity) {
-    if (!this.ctx) this.ensure();
-    if (!this.ctx || this.muted) return;
-    const now = this.ctx.currentTime;
-    if (now - this.lastThump < 0.09) return;
-    this.lastThump = now;
-    const s = (typeof severity === 'number' && !isNaN(severity)) ? severity : 0;
-    const d = (typeof damperVelocity === 'number' && !isNaN(damperVelocity)) ? damperVelocity : 0;
-    const vol = Math.min(0.60, 0.22 + s * 0.35);
-    const pitch = 0.92 + Math.random() * 0.16;
-    if (!this.playBuffer('crash01', vol, pitch) &&
-        !this.playBuffer('thump', vol, pitch) &&
-        !this.playBuffer('crash02', vol, pitch)) {
-      this.blip(72 + clamp(d, 0, 8) * 5, 0.09 + s * 0.08, 'sine', 0.025 + s * 0.07);
-    }
+    // Suppressed: landing thump removed per user request
   }
 
   scrub(load) {
@@ -430,13 +417,7 @@ class SoundFX {
   }
 
   stunt() {
-    if (!this.ctx) this.ensure();
-    if (!this.ctx || this.muted) return;
-    if (!this.playBuffer('stunt', 0.50)) {
-      this.blip(587, 0.08, 'triangle', 0.12);
-      setTimeout(() => this.blip(880, 0.10, 'square', 0.12), 70);
-      setTimeout(() => this.blip(1174, 0.18, 'square', 0.14), 140);
-    }
+    // Suppressed: stunt fanfare removed per user request
   }
 
   crash() {

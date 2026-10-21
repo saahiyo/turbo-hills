@@ -694,7 +694,6 @@ function onCollisions(evt) {
     const severity = clamp((hardestImpact - 1.1) / 9, 0, 1);
     car.applySuspensionImpact(impactWheel, severity);
     const damper = Math.max(Math.abs(car.suspensionState.rear.damperVelocity), Math.abs(car.suspensionState.front.damperVelocity));
-    Game.sound.thump(severity, damper);
     if (severity > 0.52) {
       const count = reducedMotion ? 2 : Math.round(2 + severity * 7);
       for (let i = 0; i < count; i++) spawnLandingParticle(impactWheel.position.x, terrain.heightAt(impactWheel.position.x) - 2, severity, i);
@@ -898,9 +897,7 @@ function triggerStunt(label, scorePts, coins, col = '#ffd600') {
   if (coins > 0 && typeof Game.collectCoin === 'function') {
     for (let i = 0; i < coins; i++) Game.collectCoin();
   }
-  if (Game.sound && typeof Game.sound.stunt === 'function') {
-    Game.sound.stunt();
-  }
+  /* Game.sound.stunt() suppressed on routine landings and stunts */
   spawnSparkles(car.x, car.y - 20, 16);
   Game.toast(`★ ${label} +${scorePts} PTS ★` + (gained > 0 ? ` ⚡+${gained}` : ''));
   const sp = stuntPopups[stuntPopupCursor];
@@ -1562,7 +1559,7 @@ function draw() {
         } else if (!isInitial && typeof Game.toast === 'function') {
           Game.toast('ENTERING ' + biome.name);
         }
-        if (Game.sound && typeof Game.sound.stunt === 'function') Game.sound.stunt();
+        /* Game.sound.stunt() suppressed */
       }
     }
     const kmh = car.speedKmh();
