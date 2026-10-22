@@ -460,20 +460,19 @@
       object-fit: cover;
     }
 
+    /* Plate play & sound controls (Apple-style frosted glass) */
     .plate-play-overlay {
       position: absolute;
       inset: 0;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      background: rgba(0, 0, 0, 0.35);
+      background: rgba(0, 0, 0, 0.22);
       backdrop-filter: blur(3px);
       -webkit-backdrop-filter: blur(3px);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s var(--ease-spring);
+      transition: opacity 0.28s var(--ease-spring);
       z-index: 5;
     }
 
@@ -483,72 +482,94 @@
     }
 
     .plate-play-icon {
-      width: 68px;
-      height: 68px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
       color: #111111;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
-      transition: transform 0.2s var(--ease-spring), background 0.2s;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.15);
+      border: 0.5px solid rgba(255, 255, 255, 0.6);
+      transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, box-shadow 0.2s ease;
     }
 
     .plate-play-icon svg {
-      margin-left: 4px;
+      margin-left: 3px;
     }
 
     .plate:hover .plate-play-icon {
       transform: scale(1.08);
       background: #ffffff;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45);
     }
 
-    .plate-play-text {
-      color: #ffffff;
-      font-size: 0.84rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-      background: rgba(0, 0, 0, 0.45);
-      padding: 3px 12px;
-      border-radius: 9999px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+    .plate:active .plate-play-icon {
+      transform: scale(0.93);
     }
 
+    /* Apple-style floating audio control */
     .plate-sound-toggle {
       position: absolute;
-      bottom: 14px;
-      right: 14px;
-      background: rgba(18, 18, 20, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      bottom: 16px;
+      right: 16px;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(22, 22, 26, 0.62);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 0.5px solid rgba(255, 255, 255, 0.24);
       color: #ffffff;
-      font-size: 0.75rem;
-      font-family: inherit;
-      font-weight: 500;
-      letter-spacing: -0.01em;
-      padding: 6px 13px;
-      border-radius: 9999px;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
       cursor: pointer;
       z-index: 10;
-      transition: background 0.2s var(--ease-spring), transform 0.2s var(--ease-spring);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 0.5px 0.5px rgba(255, 255, 255, 0.25);
+      transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, box-shadow 0.2s ease;
       user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .plate-sound-toggle:hover {
-      background: rgba(18, 18, 20, 0.88);
-      transform: scale(1.04);
+      background: rgba(30, 30, 36, 0.85);
+      transform: scale(1.08);
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.38), inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35);
     }
 
-    .plate-sound-toggle.active {
-      background: rgba(0, 113, 227, 0.88);
+    .plate-sound-toggle:active {
+      transform: scale(0.92);
+      transition-duration: 80ms;
+    }
+
+    .plate-sound-toggle.is-unmuted {
+      background: rgba(22, 22, 26, 0.75);
       border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32), inset 0 0.5px 0.5px rgba(255, 255, 255, 0.35);
+    }
+
+    .plate-sound-toggle svg {
+      width: 17px;
+      height: 17px;
+      display: block;
+      pointer-events: none;
+    }
+
+    .plate-sound-toggle .icon-unmuted {
+      display: none;
+    }
+
+    .plate-sound-toggle.is-unmuted .icon-muted {
+      display: none;
+    }
+
+    .plate-sound-toggle.is-unmuted .icon-unmuted {
+      display: block;
     }
 
     .plate-caption {
@@ -861,7 +882,7 @@
     </section>
 
     <!-- Visual Showcase: Gameplay Plate -->
-    <figure class="plate" id="gameplay-plate" title="Click to play / pause gameplay">
+    <figure class="plate" id="gameplay-plate" title="Click to play / pause video">
       <video id="gameplay-video" autoplay loop muted playsinline webkit-playsinline preload="auto" poster="assets/preview-gameplay-v2.png" width="680" height="382" class="plate-video">
         <source src="assets/gameplay-clip.webm" type="video/webm">
         <source src="assets/gameplay-clip.mp4" type="video/mp4">
@@ -869,14 +890,22 @@
       </video>
       <div class="plate-play-overlay" id="plate-play-overlay" aria-hidden="true">
         <div class="plate-play-icon">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="6,3 20,12 6,21"></polygon>
           </svg>
         </div>
-        <span class="plate-play-text">Click to Play</span>
       </div>
-      <button class="plate-sound-toggle" id="plate-sound-btn" type="button" aria-label="Toggle sound">
-        <span class="sound-icon">🔇</span> <span class="sound-label">Sound Off</span>
+      <button class="plate-sound-toggle" id="plate-sound-btn" type="button" aria-label="Unmute audio" title="Unmute audio">
+        <svg class="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"></path>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <svg class="icon-unmuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
       </button>
     </figure>
     <div class="plate-caption">Procedural terrain with real-time fuel, tilt telemetry, and suspension compression.</div>
@@ -1141,11 +1170,13 @@
           video.muted = !video.muted;
           if (!video.muted) {
             video.play().then(updatePlayState).catch(function () {});
-            soundBtn.innerHTML = '<span class="sound-icon">🔊</span> <span class="sound-label">Sound On</span>';
-            soundBtn.classList.add('active');
+            soundBtn.classList.add('is-unmuted');
+            soundBtn.setAttribute('aria-label', 'Mute audio');
+            soundBtn.setAttribute('title', 'Mute audio');
           } else {
-            soundBtn.innerHTML = '<span class="sound-icon">🔇</span> <span class="sound-label">Sound Off</span>';
-            soundBtn.classList.remove('active');
+            soundBtn.classList.remove('is-unmuted');
+            soundBtn.setAttribute('aria-label', 'Unmute audio');
+            soundBtn.setAttribute('title', 'Unmute audio');
           }
         });
       }
