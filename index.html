@@ -63,12 +63,12 @@
           </div>
 
           <div class="hcr-stat-pill coins" role="status">
-            <span class="hcr-coin-icon">🪙</span>
+            <span class="hcr-coin-icon"><svg class="hcr-coin-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/><circle cx="8" cy="8" r="5" fill="#FBBF24"/><path d="M8 4.2L9.1 6.5L11.5 6.8L9.8 8.4L10.2 10.8L8 9.6L5.8 10.8L6.2 8.4L4.5 6.8L6.9 6.5L8 4.2Z" fill="#78350F"/></svg></span>
             <span id="hud-coins" class="hcr-stat-val">0</span>
           </div>
 
           <div class="hcr-stat-pill gems" role="status">
-            <span class="hcr-gem-icon">💎</span>
+            <span class="hcr-gem-icon"><svg class="hcr-gem-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 2.5H11L14.5 6.5L8 14L1.5 6.5L5 2.5Z" fill="#06B6D4" stroke="#0891B2" stroke-width="1.1"/><path d="M5 2.5L8 6.5M11 2.5L8 6.5V14M1.5 6.5H14.5M4.5 6.5L8 14L11.5 6.5" stroke="#A5F3FC" stroke-width="0.9" stroke-linejoin="round"/></svg></span>
             <span id="hud-gems" class="hcr-stat-val">0</span>
           </div>
 
@@ -197,7 +197,7 @@
         <p class="tagline">Find your line. Chase the horizon. Bring it home.</p>
        <div class="record-strip" role="status" aria-label="Personal best score"><span>PERSONAL BEST</span><strong><b id="menu-best">0</b> <small>POINTS</small></strong></div>
         <button id="btn-start" class="btn primary">▶ PLAY</button>
-        <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> 🪙 · <span id="menu-gems">0</span> 💎</button>
+        <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> <svg class="hcr-coin-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/><circle cx="8" cy="8" r="5" fill="#FBBF24"/><path d="M8 4.2L9.1 6.5L11.5 6.8L9.8 8.4L10.2 10.8L8 9.6L5.8 10.8L6.2 8.4L4.5 6.8L6.9 6.5L8 4.2Z" fill="#78350F"/></svg> · <span id="menu-gems">0</span> <svg class="hcr-gem-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 2.5H11L14.5 6.5L8 14L1.5 6.5L5 2.5Z" fill="#06B6D4" stroke="#0891B2" stroke-width="1.1"/><path d="M5 2.5L8 6.5M11 2.5L8 6.5V14M1.5 6.5H14.5M4.5 6.5L8 14L11.5 6.5" stroke="#A5F3FC" stroke-width="0.9" stroke-linejoin="round"/></svg></button>
         <p class="fine-print">Collect tokens & gems · refuel at the trail · keep your wheels down</p>
       </div>
     </div>
@@ -212,8 +212,8 @@
             <h2>GARAGE SHOWROOM</h2>
           </div>
           <div class="garage-top-stats">
-            <div class="wallet-badge"><span class="wallet-icon">🪙</span> <strong id="garage-wallet">0</strong> <small>COINS</small></div>
-            <div class="wallet-badge gems-badge"><span class="wallet-icon">💎</span> <strong id="garage-gems">0</strong> <small>GEMS</small></div>
+            <div class="wallet-badge"><span class="wallet-icon"><svg class="hcr-coin-svg" viewBox="0 0 16 16" width="16" height="16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/><circle cx="8" cy="8" r="5" fill="#FBBF24"/><path d="M8 4.2L9.1 6.5L11.5 6.8L9.8 8.4L10.2 10.8L8 9.6L5.8 10.8L6.2 8.4L4.5 6.8L6.9 6.5L8 4.2Z" fill="#78350F"/></svg></span> <strong id="garage-wallet">0</strong> <small>COINS</small></div>
+            <div class="wallet-badge gems-badge"><span class="wallet-icon"><svg class="hcr-gem-svg" viewBox="0 0 16 16" width="16" height="16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 2.5H11L14.5 6.5L8 14L1.5 6.5L5 2.5Z" fill="#06B6D4" stroke="#0891B2" stroke-width="1.1"/><path d="M5 2.5L8 6.5M11 2.5L8 6.5V14M1.5 6.5H14.5M4.5 6.5L8 14L11.5 6.5" stroke="#A5F3FC" stroke-width="0.9" stroke-linejoin="round"/></svg></span> <strong id="garage-gems">0</strong> <small>GEMS</small></div>
           </div>
           <div class="garage-top-actions">
             <button id="btn-garage-back" class="btn ghost btn-sm">◀ MENU</button>
@@ -305,7 +305,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Hill Climber</h3>
-                    <span class="vehicle-cost-badge">400 🪙</span>
+                    <span class="vehicle-cost-badge">400 COINS</span>
                   </div>
                   <p>Compact classic · quick pickup, planted tires, and steady landings</p>
                   <div class="stat-bars">
@@ -314,7 +314,7 @@
                     <div class="stat-bar-row" aria-label="Agility 88"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:88%"></div></div><output>88</output></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-hillclimber" class="btn primary vehicle-action-btn" data-id="hillclimber">UNLOCK · 400 🪙</button>
+                <button id="btn-vehicle-hillclimber" class="btn primary vehicle-action-btn" data-id="hillclimber">UNLOCK · 400 COINS</button>
               </article>
 
               <article class="vehicle-card" data-vehicle="monster">
@@ -322,7 +322,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Monster Crusher</h3>
-                    <span class="vehicle-cost-badge">250 🪙</span>
+                    <span class="vehicle-cost-badge">250 COINS</span>
                   </div>
                   <p>Giant 36px bouncy tires & massive torque</p>
                   <div class="stat-bars">
@@ -331,7 +331,7 @@
                      <div class="stat-bar-row" aria-label="Agility 85"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 250 🪙</button>
+                <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 250 COINS</button>
               </article>
 
               <article class="vehicle-card" data-vehicle="buggy">
@@ -339,7 +339,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Dune Buggy</h3>
-                    <span class="vehicle-cost-badge">500 🪙</span>
+                    <span class="vehicle-cost-badge">500 COINS</span>
                   </div>
                   <p>Lightweight speed demon with high air agility</p>
                   <div class="stat-bars">
@@ -348,7 +348,7 @@
                      <div class="stat-bar-row" aria-label="Agility 80"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-buggy" class="btn primary vehicle-action-btn" data-id="buggy">UNLOCK · 500 🪙</button>
+                <button id="btn-vehicle-buggy" class="btn primary vehicle-action-btn" data-id="buggy">UNLOCK · 500 COINS</button>
               </article>
 
               <article class="vehicle-card" data-vehicle="moto">
@@ -356,7 +356,7 @@
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Motocross Pro</h3>
-                    <span class="vehicle-cost-badge">750 🪙</span>
+                    <span class="vehicle-cost-badge">750 COINS</span>
                   </div>
                   <p>Ultra agile 2-wheeler for insane flips</p>
                   <div class="stat-bars">
@@ -365,7 +365,7 @@
                      <div class="stat-bar-row" aria-label="Agility 95"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
                   </div>
                 </div>
-                <button id="btn-vehicle-moto" class="btn primary vehicle-action-btn" data-id="moto">UNLOCK · 750 🪙</button>
+                <button id="btn-vehicle-moto" class="btn primary vehicle-action-btn" data-id="moto">UNLOCK · 750 COINS</button>
               </article>
             </div>
 
@@ -410,7 +410,7 @@
          <div class="stats" role="group" aria-label="Race results">
           <div class="stat"><span class="stat-label">Distance</span><span id="over-distance" class="stat-value">0 m</span></div>
           <div class="stat"><span class="stat-label">Coins</span><span id="over-coins" class="stat-value">0</span></div>
-          <div class="stat"><span class="stat-label">Gems</span><span id="over-gems" class="stat-value">0 💎</span></div>
+          <div class="stat"><span class="stat-label">Gems</span><span id="over-gems" class="stat-value">0 GEMS</span></div>
           <div class="stat"><span class="stat-label">Score</span><span id="over-score" class="stat-value">0</span></div>
           <div class="stat best"><span class="stat-label">Best</span><span id="over-best" class="stat-value">0</span></div>
           <div class="stat combo-stat"><span class="stat-label">Best combo</span><span id="over-combo" class="stat-value">x1.0</span></div>
@@ -424,7 +424,7 @@
 
   <div id="rotate-prompt" aria-live="polite">
     <div class="rotate-card">
-      <div class="rotate-icon">📱</div>
+      <div class="rotate-icon"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"></rect><path d="M12 18h.01"></path><path d="M17 9l3-3-3-3"></path><path d="M20 6A12 12 0 0 0 4 10"></path></svg></div>
       <h2>Rotate your phone</h2>
       <p>Turbo Hills plays best in landscape mode.</p>
     </div>

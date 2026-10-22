@@ -518,7 +518,7 @@ function collectPickup(other) {
       else if (typeof Game.sound.coin === 'function') Game.sound.coin();
     }
     if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 16);
-    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('💎 +1 RARE GEM! ✨');
+    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('★ +1 RARE GEM! ✨');
   } else if (other.label === 'coin') {
     const biome = terrain && typeof terrain.biomeAt === 'function' ? terrain.biomeAt(pos.x) : null;
     const mult = (biome && biome.coinMultiplier) || 1.0;
@@ -533,7 +533,7 @@ function collectPickup(other) {
     if (typeof spawnCoinBurst === 'function') spawnCoinBurst(pos.x, pos.y);
     else if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 8);
     const multLabel = mult > 1 ? ` (x${mult})` : '';
-    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast(`+${coinGain} COIN${coinGain > 1 ? 'S' : ''} 🪙${multLabel}`);
+    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast(`+${coinGain} COIN${coinGain > 1 ? 'S' : ''}${multLabel}`);
   } else {
     const previousFuel = stats.fuel;
     stats.fuel = Math.min(maxFuel(), stats.fuel + CFG.FUEL.CAN_AMOUNT);
@@ -791,7 +791,7 @@ function updateStunts(sdt) {
           combo.gemAwarded = true;
           stats.gems = (stats.gems || 0) + 1;
           if (typeof Game !== 'undefined' && typeof Game.collectGem === 'function') Game.collectGem(1);
-          if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('💎 +1 BONUS GEM (3x STUNT COMBO)!');
+          if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast('★ +1 BONUS GEM (3x STUNT COMBO)!');
         }
       } else {
         combo.chain = 0;
@@ -1554,7 +1554,7 @@ function draw() {
           nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + 25);
           spawnSparkles(car.x, car.y - 35, 24);
           if (typeof Game === 'object' && typeof Game.toast === 'function') {
-            Game.toast(`🏁 STAGE ${biome.stage || (biome.index + 1)} CHECKPOINT: +${biome.stageBonus} 🪙!`);
+            Game.toast(`🏁 STAGE ${biome.stage || (biome.index + 1)} CHECKPOINT: +${biome.stageBonus} COINS!`);
           }
         } else if (!isInitial && typeof Game.toast === 'function') {
           Game.toast('ENTERING ' + biome.name);

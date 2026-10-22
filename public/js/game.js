@@ -1023,9 +1023,9 @@ const Game = {
           this.rebuildWorld();
           if (typeof Game.sound.purchase === 'function') Game.sound.purchase();
           else Game.sound.upgrade();
-          this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 💎`);
+          this.toast(`UNLOCKED ${skin.name.toUpperCase()}! ✨`);
         } else {
-          this.toast(`NEED ${skin.cost} 💎 FOR THIS PAINT`);
+          this.toast(`NEED ${skin.cost} GEMS FOR THIS PAINT`);
         }
       } else {
         if (this.wallet >= skin.cost) {
@@ -1038,9 +1038,9 @@ const Game = {
           this.rebuildWorld();
           if (typeof Game.sound.purchase === 'function') Game.sound.purchase();
           else Game.sound.upgrade();
-          this.toast(`UNLOCKED ${skin.name.toUpperCase()}! 🎨`);
+          this.toast(`UNLOCKED ${skin.name.toUpperCase()}! ✨`);
         } else {
-          this.toast(`NEED ${skin.cost} 🪙 FOR THIS PAINT`);
+          this.toast(`NEED ${skin.cost} COINS FOR THIS PAINT`);
         }
       }
     }
@@ -1135,7 +1135,7 @@ const Game = {
         showcaseBtn.className = 'btn primary showcase-main-btn';
         showcaseBtn.disabled = false;
       } else {
-        showcaseBtn.textContent = `UNLOCK · ${inspected.cost} 🪙`;
+        showcaseBtn.textContent = `UNLOCK · ${inspected.cost} COINS`;
         showcaseBtn.className = 'btn primary showcase-main-btn';
         showcaseBtn.disabled = this.wallet < inspected.cost;
       }
@@ -1187,7 +1187,7 @@ const Game = {
         btn.className = 'btn ghost vehicle-action-btn';
         btn.disabled = false;
       } else {
-        btn.textContent = `UNLOCK · ${v.cost} 🪙`;
+        btn.textContent = `UNLOCK · ${v.cost} COINS`;
         btn.className = 'btn primary vehicle-action-btn';
         btn.disabled = this.wallet < v.cost;
       }
@@ -1208,7 +1208,7 @@ const Game = {
         btn.type = 'button';
         btn.className = 'skin-swatch' + (isActive ? ' active' : '') + (!isUnlocked ? ' locked' : '');
         btn.style.backgroundColor = skin.color;
-        const curSymbol = skin.currency === 'gem' ? '💎' : '🪙';
+        const curSymbol = skin.currency === 'gem' ? 'GEMS' : 'COINS';
         btn.title = `${skin.name} ${isUnlocked ? '(Unlocked)' : `(${skin.cost} ${curSymbol})`}`;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1249,7 +1249,7 @@ const Game = {
       if (pipsEl) Array.from(pipsEl.children).forEach((pip, i) => pip.classList.toggle('on', i < level));
       const button = document.getElementById(buttonId);
       if (button) {
-        button.textContent = cost == null ? 'MAXED' : `UPGRADE · ${cost} 🪙`;
+        button.textContent = cost == null ? 'MAXED' : `UPGRADE · ${cost} COINS`;
         button.disabled = cost == null || this.wallet < cost;
       }
     }
@@ -1530,7 +1530,7 @@ const Game = {
     const gVal = (biome && biome.gravity != null) ? biome.gravity : 1.3;
     const gText = gVal < 0.8 ? `🌙 ${gVal.toFixed(2)}G LOW GRAVITY` : (gVal > 1.4 ? `⚡ ${gVal.toFixed(2)}G HEAVY GRAVITY` : '🌍 1.0G GRAVITY');
     const mVal = (biome && biome.coinMultiplier != null) ? biome.coinMultiplier : 1.0;
-    const mText = mVal > 1.0 ? ` · 🪙 x${mVal} COINS` : '';
+    const mText = mVal > 1.0 ? ` · x${mVal} COINS` : '';
     const fVal = (biome && biome.friction != null) ? biome.friction : 1.05;
     const fText = fVal < 0.5 ? ' · ❄️ ICY SURFACE' : (fVal > 1.15 ? ' · 🛞 HIGH GRIP' : (fVal < 0.9 ? ' · 🏜️ LOOSE DIRT' : ''));
     const bText = (biome && biome.stageBonus > 0) ? ` · 🎁 +${biome.stageBonus} COIN BONUS` : '';
@@ -1574,7 +1574,7 @@ const Game = {
     document.getElementById('over-distance').textContent = Math.floor(stats.distance) + ' m';
     document.getElementById('over-coins').textContent = stats.coins;
     const overGemsEl = document.getElementById('over-gems');
-    if (overGemsEl) overGemsEl.textContent = (stats.gems || 0) + ' 💎';
+    if (overGemsEl) overGemsEl.textContent = (stats.gems || 0) + ' GEMS';
     document.getElementById('over-score').textContent = stats.score;
 
     const isBest = stats.score > this.best;
