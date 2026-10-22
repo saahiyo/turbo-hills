@@ -8,5 +8,13 @@
   Content-Disposition: attachment; filename="TurboHills.apk"
   Cache-Control: public, max-age=86400
 
+/assets/*.mp4
+  Cache-Control: public, max-age=86400
+  Accept-Ranges: bytes
+
+/assets/*.webm
+  Cache-Control: public, max-age=86400
+  Accept-Ranges: bytes
+
 /assets/*
-  Cache-Control: public, max-age=604800, immutable
+  Cache-Control: public, max-age=604800

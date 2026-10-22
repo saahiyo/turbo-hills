@@ -448,6 +448,7 @@
       overflow: hidden;
       display: block;
       margin-bottom: 12px;
+      cursor: pointer;
     }
 
     .plate img,
@@ -457,6 +458,63 @@
       display: block;
       border-radius: 20px;
       object-fit: cover;
+    }
+
+    .plate-play-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s var(--ease-spring);
+      z-index: 5;
+    }
+
+    .plate:not(.is-playing) .plate-play-overlay {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .plate-play-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.96);
+      color: #111111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+      transition: transform 0.2s var(--ease-spring), background 0.2s;
+    }
+
+    .plate-play-icon svg {
+      margin-left: 4px;
+    }
+
+    .plate:hover .plate-play-icon {
+      transform: scale(1.08);
+      background: #ffffff;
+    }
+
+    .plate-play-text {
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      background: rgba(0, 0, 0, 0.45);
+      padding: 3px 12px;
+      border-radius: 9999px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
     .plate-sound-toggle {
@@ -803,12 +861,20 @@
     </section>
 
     <!-- Visual Showcase: Gameplay Plate -->
-    <figure class="plate" id="gameplay-plate">
-      <video id="gameplay-video" autoplay loop muted playsinline preload="auto" poster="assets/preview-gameplay.png" width="680" height="382" class="plate-video">
-        <source src="assets/gameplay.webm" type="video/webm">
-        <source src="assets/gameplay.mp4" type="video/mp4">
-        <img src="assets/preview-gameplay.png" alt="Turbo Hills gameplay preview showing steep hill ascent" width="680" height="382">
+    <figure class="plate" id="gameplay-plate" title="Click to play / pause gameplay">
+      <video id="gameplay-video" autoplay loop muted playsinline webkit-playsinline preload="auto" poster="assets/preview-gameplay-v2.png" width="680" height="382" class="plate-video">
+        <source src="assets/gameplay-clip.webm" type="video/webm">
+        <source src="assets/gameplay-clip.mp4" type="video/mp4">
+        <img src="assets/preview-gameplay-v2.png" alt="Turbo Hills gameplay preview showing hill climb driving" width="680" height="382">
       </video>
+      <div class="plate-play-overlay" id="plate-play-overlay" aria-hidden="true">
+        <div class="plate-play-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,3 20,12 6,21"></polygon>
+          </svg>
+        </div>
+        <span class="plate-play-text">Click to Play</span>
+      </div>
       <button class="plate-sound-toggle" id="plate-sound-btn" type="button" aria-label="Toggle sound">
         <span class="sound-icon">🔇</span> <span class="sound-label">Sound Off</span>
       </button>
@@ -992,25 +1058,66 @@
       }
     })();
 
-    // Gameplay video autoplay & sound controller
+    // Gameplay video autoplay, click-to-play & sound controller
     (function initGameplayVideo() {
+      var plate = document.getElementById('gameplay-plate');
       var video = document.getElementById('gameplay-video');
       var soundBtn = document.getElementById('plate-sound-btn');
-      if (!video) return;
+      if (!video || !plate) return;
+
+      video.defaultMuted = true;
+      video.muted = true;
+
+      function updatePlayState() {
+        if (video.paused) {
+          plate.classList.remove('is-playing');
+        } else {
+          plate.classList.add('is-playing');
+        }
+      }
+
+      video.addEventListener('play', updatePlayState);
+      video.addEventListener('playing', updatePlayState);
+      video.addEventListener('pause', updatePlayState);
 
       function attemptPlay() {
         video.muted = true;
         var p = video.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(function () {});
+        if (p && typeof p.then === 'function') {
+          p.then(updatePlayState).catch(function () {
+            updatePlayState();
+          });
         }
       }
 
-      // Initial attempt immediately and on DOM load
+      // Initial attempt immediately and on DOM ready
       attemptPlay();
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', attemptPlay);
       }
+
+      // First user interaction anywhere on page kicks video playback if blocked by Brave/browser policy
+      var kickAutoplay = function () {
+        if (video.paused) {
+          attemptPlay();
+        }
+      };
+      ['click', 'touchstart', 'scroll', 'keydown'].forEach(function (evt) {
+        window.addEventListener(evt, kickAutoplay, { once: true, passive: true });
+      });
+
+      // Click anywhere on video plate to toggle play/pause
+      plate.addEventListener('click', function (e) {
+        if (e.target && (e.target.closest('#plate-sound-btn') || e.target.id === 'plate-sound-btn')) {
+          return; // Let sound button handle its own event
+        }
+        if (video.paused) {
+          video.play().then(updatePlayState).catch(function () {});
+        } else {
+          video.pause();
+          updatePlayState();
+        }
+      });
 
       // IntersectionObserver for battery/bandwidth efficiency
       if ('IntersectionObserver' in window) {
@@ -1033,7 +1140,7 @@
           e.stopPropagation();
           video.muted = !video.muted;
           if (!video.muted) {
-            video.play().catch(function () {});
+            video.play().then(updatePlayState).catch(function () {});
             soundBtn.innerHTML = '<span class="sound-icon">🔊</span> <span class="sound-label">Sound On</span>';
             soundBtn.classList.add('active');
           } else {
