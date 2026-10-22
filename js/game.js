@@ -426,8 +426,8 @@ class SoundFX {
   coin() {
     if (!this.ctx) this.ensure();
     if (!this.ctx || this.muted) return;
-    if (!this.playBuffer('coin', 0.26, 0.96 + Math.random() * 0.08)) {
-      this.blip(980, 0.12, 'square', 0.06);
+    if (!this.playBuffer('coin', 0.11, 0.96 + Math.random() * 0.08)) {
+      this.blip(980, 0.12, 'square', 0.025);
     }
   }
 
