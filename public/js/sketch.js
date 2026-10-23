@@ -8,6 +8,9 @@ let engine, world, terrain, car;
 let startWall = null;
 let cam = { x: 0, y: 0, zoom: 0.84, angle: 0 };
 let shake = 0;
+let hitStopMs = 0;                 // remaining freeze-frame time (ms) for impact emphasis
+let boostFx = 0;                   // 0..1 eased nitro speed-line intensity
+const gradeTint = [0, 0, 0, 0];    // eased per-biome color grade (r, g, b, alpha)
 let acc = 0;
 const accumulator = { value: 0 };
 let effectTime = 0;
@@ -257,7 +260,7 @@ function setup() {
   starterCarSprites = document.getElementById('starter-car-sprites-source');
   if (starterCarSprites) {
     starterCarSprites.addEventListener('error', () => {
-      console.error('Could not load assets/starter-car-sprites.png');
+      console.error('Could not load assets/starter-car-sprites.webp');
     }, { once: true });
   } else {
     console.error('Missing #starter-car-sprites-source image element');
@@ -265,25 +268,25 @@ function setup() {
   buggySprites = document.getElementById('buggy-sprites-source');
   if (buggySprites) {
     buggySprites.addEventListener('error', () => {
-      console.error('Could not load assets/dune_buggy.png');
+      console.error('Could not load assets/dune_buggy.webp');
     }, { once: true });
   }
   motoSprites = document.getElementById('moto-sprites-source');
   if (motoSprites) {
     motoSprites.addEventListener('error', () => {
-      console.error('Could not load assets/motorcross_bike.png');
+      console.error('Could not load assets/motorcross_bike.webp');
     }, { once: true });
   }
   monsterSprites = document.getElementById('monster-sprites-source');
   if (monsterSprites) {
     monsterSprites.addEventListener('error', () => {
-      console.error('Could not load assets/image.png');
+      console.error('Could not load assets/image.webp');
     }, { once: true });
   }
   pickupsImg = document.getElementById('pickups-source');
   if (pickupsImg) {
     pickupsImg.addEventListener('error', () => {
-      console.error('Could not load assets/pickups.png');
+      console.error('Could not load assets/pickups.webp');
     }, { once: true });
   } else {
     console.error('Missing #pickups-source image element');
@@ -291,7 +294,7 @@ function setup() {
   terrainTexture = document.getElementById('terrain-source');
   if (terrainTexture) {
     terrainTexture.addEventListener('error', () => {
-      console.error('Could not load assets/terrian.png');
+      console.error('Could not load assets/terrian.webp');
     }, { once: true });
   } else {
     console.error('Missing #terrain-source image element');
@@ -408,6 +411,7 @@ function resetWorld(full) {
   });
   world = engine.world;
   startWall = null;
+  hitStopMs = 0;
 
   terrain = new Terrain(engine, world, runSeed);
   const spawnX = 140;
@@ -500,6 +504,7 @@ function startRun() {
 function collectPickup(other) {
   if (!other || !other.plugin || other.plugin.taken) return;
   other.plugin.taken = true;
+  haptic('light');
   if (terrain && typeof terrain.removeCollectible === 'function') {
     terrain.removeCollectible(other);
   }
@@ -698,6 +703,8 @@ function onCollisions(evt) {
       const count = reducedMotion ? 2 : Math.round(2 + severity * 7);
       for (let i = 0; i < count; i++) spawnLandingParticle(impactWheel.position.x, terrain.heightAt(impactWheel.position.x) - 2, severity, i);
       if (!reducedMotion) shake = Math.max(shake, 1.5 + severity * 8);
+      haptic(severity > 0.75 ? 'medium' : 'light');
+      if (severity > 0.75) requestHitStop(30 + severity * 40);
     }
   }
 }
@@ -900,6 +907,8 @@ function triggerStunt(label, scorePts, coins, col = '#ffd600') {
   }
   /* Game.sound.stunt() suppressed on routine landings and stunts */
   spawnSparkles(car.x, car.y - 20, 16);
+  haptic('medium');
+  requestHitStop(55);
   Game.toast(`★ ${label} +${scorePts} PTS ★` + (gained > 0 ? ` ⚡+${gained}` : ''));
   const sp = stuntPopups[stuntPopupCursor];
   stuntPopupCursor = (stuntPopupCursor + 1) % stuntPopups.length;
@@ -1049,6 +1058,8 @@ function updateFuelWarnings() {
 
 function gameOver(reason) {
   if (Game.state !== 'playing') return;
+  haptic('heavy');
+  if (!reducedMotion) shake = Math.max(shake, 9);
   const distance = Math.max(0, (car.x - car.spawnX) / CFG.WORLD.PX_PER_M);
   stats.distance = distance;
   stats.score = stats.coins * CFG.COLLECT.COIN_SCORE +
@@ -1522,6 +1533,14 @@ function draw() {
     return;
   }
 
+  if (state === 'playing' && hitStopMs > 0) {
+    // Freeze-frame: physics holds still for a beat while the scene keeps rendering (and shaking).
+    hitStopMs -= dt;
+    render(state, clamp(accumulator.value / CFG.PHYSICS.STEP, 0, 1), dt);
+    shake *= Math.pow(0.88, dt / 16.67);
+    return;
+  }
+
   if (state === 'playing') readInput();
   runTime += dt / 1000;
   effectTime += dt / 1000;
@@ -1602,9 +1621,12 @@ function render(state, alpha = 1, dt = 16.67) {
   drawParallax();
 
   push();
-  const sx = shake ? random(-shake, shake) : 0;
-  const sy = shake ? random(-shake, shake) : 0;
+  // Smoothed noise shake (organic, no white-noise jitter) with a touch of roll.
+  const shT = millis() * 0.045;
+  const sx = shake ? (valueNoise(shT, 3) * 2 - 1) * shake : 0;
+  const sy = shake ? (valueNoise(shT + 91, 7) * 2 - 1) * shake : 0;
   translate(width / 2 + sx, height / 2 + sy);
+  if (shake && !reducedMotion) rotate((valueNoise(shT + 37, 5) * 2 - 1) * shake * 0.0012);
   scale(cam.zoom);
   if (cam.angle && !reducedMotion) rotate(cam.angle);
   translate(-cam.x, -cam.y);
@@ -1618,6 +1640,8 @@ function render(state, alpha = 1, dt = 16.67) {
   pop();
 
   drawForeground();
+  drawBiomeGrade(state, dt);
+  drawSpeedLines(state, dt);
   drawVignette();
 }
 
@@ -2999,6 +3023,73 @@ function drawVignette() {
   if (!vignetteGradient) refreshVignette();
   ctx.fillStyle = vignetteGradient;
   ctx.fillRect(0, 0, width, height);
+}
+
+/* ---------------- juice: hit-stop, haptics, color grade, speed lines ---------------- */
+
+function requestHitStop(ms) {
+  if (reducedMotion) return;
+  hitStopMs = Math.max(hitStopMs, Math.min(ms, 90));
+}
+
+// Haptics: Capacitor Haptics plugin when installed, else Web Vibration API (Android WebView/Chrome).
+function haptic(kind) {
+  try {
+    const cap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+    if (cap && typeof cap.impact === 'function') {
+      cap.impact({ style: kind === 'heavy' ? 'HEAVY' : (kind === 'medium' ? 'MEDIUM' : 'LIGHT') });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(kind === 'heavy' ? 45 : (kind === 'medium' ? 22 : 8));
+    }
+  } catch (e) { /* haptics are best-effort */ }
+}
+
+const BIOME_GRADE = [
+  [255, 214, 120, 0.05],   // Green Hills: warm sunlight
+  [255, 110, 40, 0.10],    // Red Canyon: baked orange
+  [120, 180, 255, 0.09],   // Alpine Pass: cold blue
+  [150, 120, 255, 0.10],   // Moon Valley: violet night
+  [255, 60, 30, 0.12],     // Volcanic Ridge: ember red
+];
+
+function drawBiomeGrade(state, dt) {
+  if (typeof terrain === 'undefined' || !terrain || (state !== 'playing' && state !== 'crashing' && state !== 'paused')) return;
+  const b = terrain.biomeAt(cam.x);
+  const target = BIOME_GRADE[b.index] || BIOME_GRADE[0];
+  const k = clamp(1 - Math.pow(0.97, dt / 16.67), 0, 1);
+  for (let i = 0; i < 4; i++) gradeTint[i] = lerp(gradeTint[i], target[i], k);
+  if (gradeTint[3] < 0.005) return;
+  const ctx = drawingContext;
+  ctx.fillStyle = `rgba(${gradeTint[0] | 0},${gradeTint[1] | 0},${gradeTint[2] | 0},${gradeTint[3].toFixed(3)})`;
+  ctx.fillRect(0, 0, width, height);
+}
+
+function drawSpeedLines(state, dt) {
+  const want = (state === 'playing' && nitro && nitro.active && !reducedMotion) ? 1 : 0;
+  boostFx = lerp(boostFx, want, clamp(1 - Math.pow(want ? 0.86 : 0.93, dt / 16.67), 0, 1));
+  if (boostFx < 0.02) return;
+  const ctx = drawingContext;
+  const cx = width * 0.5, cy = height * 0.5;
+  const inner = Math.min(width, height) * 0.42;
+  const outer = Math.hypot(cx, cy);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = `rgba(255,236,170,${(0.34 * boostFx).toFixed(3)})`;
+  const t = millis() * 0.004;
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + hash1(i * 5.1) * 0.2;
+    const ph = (t * (0.8 + hash1(i * 3.3)) + hash1(i * 9.7)) % 1;
+    const r0 = inner + (outer - inner) * ph * 0.7;
+    const r1 = r0 + (outer - inner) * (0.18 + 0.2 * hash1(i * 1.9));
+    ctx.lineWidth = 1 + hash1(i * 7.7) * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /* ---------------- keyboard ---------------- */

@@ -3523,3 +3523,446 @@ button:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
   color: var(--arcade-gold) !important;
 }
 
+
+
+/* ============================================================
+ * DARK COCKPIT SHOWROOM & PRECISION TELEMETRY HUD OVERRIDES
+ * ============================================================ */
+
+/* 1. Garage Cabinet & Frame */
+.garage-container {
+  background: #0f131a !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: #334155 #0f131a !important;
+}
+.garage-container::-webkit-scrollbar-track {
+  background: #0f131a !important;
+}
+.garage-container::-webkit-scrollbar-thumb {
+  background: #334155 !important;
+  border: none !important;
+  border-radius: 3px !important;
+}
+
+/* 2. Garage Topbar */
+.garage-topbar {
+  background: #141824 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4) !important;
+  border-radius: 14px 14px 0 0 !important;
+  padding: 12px 18px !important;
+}
+.garage-badge {
+  color: #f59e0b !important;
+  text-shadow: none !important;
+}
+.garage-topbar h2 {
+  font-family: var(--font-arcade) !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+/* 3. Topbar Badges & Actions */
+.wallet-badge {
+  background: #1a202c !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-left: 3px solid #f59e0b !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+}
+.wallet-badge.gems-badge {
+  border-left-color: #06b6d4 !important;
+}
+.wallet-badge strong {
+  text-shadow: none !important;
+  color: #f8fafc !important;
+}
+.garage-top-actions .btn.ghost {
+  background: #1e2536 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  font-family: var(--font-arcade) !important;
+  font-weight: 700 !important;
+}
+.garage-top-actions .btn.ghost:hover {
+  background: #283248 !important;
+  transform: translateY(-1px) !important;
+}
+.garage-top-actions .btn.primary {
+  background: #10b981 !important;
+  color: #042f2e !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-family: var(--font-arcade) !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35) !important;
+}
+.garage-top-actions .btn.primary:hover {
+  filter: brightness(1.1) !important;
+  transform: translateY(-1px) !important;
+}
+.garage-close-btn {
+  background: #1e2536 !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.garage-close-btn:hover {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
+/* 4. Showcase Stage, Turntable, Navigation Arrows */
+.showcase-stage {
+  background: radial-gradient(ellipse 70% 60% at 50% 30%, #171d2c 0%, #0d1017 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+.stage-nav-btn {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 50% !important;
+  background: rgba(22, 28, 42, 0.85) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5) !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+.stage-nav-btn:hover {
+  background: rgba(36, 46, 68, 0.95) !important;
+  transform: scale(1.08) !important;
+}
+.turntable-pedestal {
+  background: #141824 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important;
+}
+.pedestal-hazard {
+  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.6) 50%, transparent 100%) !important;
+  opacity: 0.6 !important;
+}
+.showcase-banner {
+  background: #121622 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.showcase-header h3 {
+  text-shadow: none !important;
+  font-family: var(--font-arcade) !important;
+  font-weight: 800 !important;
+}
+.vehicle-class-badge {
+  background: #1a202c !important;
+  color: #f59e0b !important;
+  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+.showcase-main-btn {
+  border-radius: 8px !important;
+  font-family: var(--font-arcade) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+.showcase-main-btn.selected-btn {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+}
+
+/* 5. Tabs Segmented Control */
+.garage-tabs {
+  background: #121622 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  padding: 4px !important;
+  gap: 6px !important;
+  box-shadow: none !important;
+  margin-bottom: 12px !important;
+}
+.tab-btn {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  color: #94a3b8 !important;
+  box-shadow: none !important;
+  padding: 8px 14px !important;
+  font-family: var(--font-arcade) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+.tab-btn:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #ffffff !important;
+}
+.tab-btn.active {
+  background: #202738 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* 6. Vehicle Cards & Fixed Stat Bars */
+.vehicle-card {
+  background: #121622 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  padding: 12px 14px !important;
+  align-items: center !important;
+}
+.vehicle-card:hover {
+  border-color: rgba(245, 158, 11, 0.4) !important;
+  background: #161c2b !important;
+  transform: translateY(-1px) !important;
+}
+.vehicle-card.active-vehicle {
+  border-color: #f59e0b !important;
+  background: #161c28 !important;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.12) !important;
+}
+.vehicle-info h3 {
+  font-family: var(--font-arcade) !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+.vehicle-cost-badge {
+  border-radius: 6px !important;
+  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  background: #1a202c !important;
+  color: #f59e0b !important;
+  box-shadow: none !important;
+}
+.vehicle-cost-badge.free {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+/* Fixed Horizontal Telemetry Stat Bars on Vehicle Cards */
+.stat-bars,
+.vehicle-card .stat-bars {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  margin-top: 8px !important;
+  width: 100% !important;
+}
+.stat-bar-row,
+.vehicle-card .stat-bar-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.stat-bar-row > span,
+.vehicle-card .stat-bar-row > span {
+  display: inline-block !important;
+  width: 32px !important;
+  font-family: var(--font-arcade) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+  letter-spacing: 0.5px !important;
+  flex-shrink: 0 !important;
+  line-height: 1 !important;
+}
+.stat-bar-row .bar-track,
+.vehicle-card .stat-bar-row .bar-track {
+  display: block !important;
+  flex: 1 !important;
+  width: auto !important;
+  min-width: 40px !important;
+  height: 6px !important;
+  border-radius: 3px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  overflow: hidden !important;
+  position: relative !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+  border: none !important;
+}
+.stat-bar-row .bar-fill,
+.vehicle-card .stat-bar-row .bar-fill {
+  display: block !important;
+  height: 100% !important;
+  border-radius: 3px !important;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24) !important;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.5) !important;
+}
+.stat-bar-row output,
+.vehicle-card .stat-bar-row output {
+  display: inline-block !important;
+  width: 22px !important;
+  font-family: var(--font-arcade) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: #f8fafc !important;
+  text-align: right !important;
+  flex-shrink: 0 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+}
+.vehicle-action-btn {
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: none !important;
+  font-family: var(--font-arcade) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+.vehicle-action-btn.selected-btn {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+}
+
+/* 7. In-Game Top HUD Unified Frosted Capsules */
+.hcr-topbar {
+  padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)) !important;
+}
+.hcr-fuel-gauge {
+  background: rgba(13, 17, 26, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+}
+.hcr-fuel-text {
+  text-shadow: none !important;
+}
+.hcr-fuel-eta {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-radius: 6px !important;
+}
+.hcr-nitro-gauge {
+  background: rgba(13, 17, 26, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+}
+.hcr-nitro-text {
+  text-shadow: none !important;
+}
+.hcr-stat-pill {
+  background: rgba(13, 17, 26, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+  padding: 3px 10px 3px 8px !important;
+}
+.hcr-stat-pill.coins .hcr-stat-val {
+  color: #f59e0b !important;
+  text-shadow: none !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hcr-stat-pill.gems .hcr-stat-val {
+  color: #06b6d4 !important;
+  text-shadow: none !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hcr-stat-pill.score .hcr-stat-val {
+  color: #38bdf8 !important;
+  text-shadow: none !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hcr-stat-pill.best .hcr-stat-val {
+  color: #ec4899 !important;
+  text-shadow: none !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hcr-track-line {
+  background: rgba(13, 17, 26, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(59, 130, 246, 0.35) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+  padding: 3px 12px 3px 9px !important;
+}
+.hcr-dist-badge {
+  text-shadow: none !important;
+}
+.hud-stage-pill {
+  background: rgba(13, 17, 26, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  color: #94a3b8 !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+.hcr-icon-btn {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 50% !important;
+  background: rgba(13, 17, 26, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+  font-size: 12px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: transform 0.12s ease, background 0.12s ease !important;
+}
+.hcr-icon-btn:hover {
+  background: rgba(30, 41, 59, 0.9) !important;
+  transform: scale(1.06) !important;
+}
+.hcr-icon-btn:active {
+  transform: scale(0.95) !important;
+}
+.toast {
+  position: absolute !important;
+  left: 50% !important;
+  top: 60px !important;
+  transform: translateX(-50%) !important;
+  font-family: var(--font-arcade) !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.6px !important;
+  text-transform: uppercase !important;
+  padding: 6px 16px !important;
+  border-radius: 20px !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+  text-shadow: none !important;
+  pointer-events: none !important;
+  z-index: 100 !important;
+  white-space: nowrap !important;
+}
