@@ -238,10 +238,25 @@ function world() {
 
   const survived = !w.car.dead;
   const exitVx = w.car.chassis.velocity.x;
+  const rearAboveGround = w.car.wheelRear.position.y <= w.terrain.heightAt(w.car.wheelRear.position.x);
+  const frontAboveGround = w.car.wheelFront.position.y <= w.terrain.heightAt(w.car.wheelFront.position.x);
 
-  failures += !check('LoopBlock guides car through full 360° stunt loop and releases forward',
-    loopFound && entered && inverted && exited && survived && exitVx > 5.0,
-    `found=${loopFound} entered=${entered} inverted=${inverted} exited=${exited} survived=${survived} exitVx=${exitVx.toFixed(1)}`
+  failures += !check('LoopBlock guides car through full 360° stunt loop and releases forward with both wheels above ground',
+    loopFound && entered && inverted && exited && survived && exitVx > 5.0 && rearAboveGround && frontAboveGround,
+    `found=${loopFound} entered=${entered} inverted=${inverted} exited=${exited} survived=${survived} exitVx=${exitVx.toFixed(1)} rearOk=${rearAboveGround} frontOk=${frontAboveGround}`
+  );
+}
+
+// Anti-tunneling wheel rescue: prevents wheel from getting trapped beneath terrain slab
+{
+  const w = world();
+  const wx = w.car.wheelRear.position.x;
+  const gy = w.terrain.heightAt(wx);
+  Matter.Body.setPosition(w.car.wheelRear, { x: wx, y: gy + 30 });
+  w.car.updateTelemetry(STEP / 1000);
+  failures += !check('rescueSubmergedWheels pops tunneled wheel back above terrain surface',
+    w.car.wheelRear.position.y < gy,
+    `wheelY=${w.car.wheelRear.position.y.toFixed(1)} groundY=${gy.toFixed(1)}`
   );
 }
 

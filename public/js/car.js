@@ -242,7 +242,32 @@ class Car {
     secondary.impactVelocity -= severity * 1.4 * absorb;
   }
 
+  rescueSubmergedWheels() {
+    if (this.dead || this.inLoop || !this.terrain || typeof this.terrain.heightAt !== 'function') return;
+    const c = this.spec;
+    const r = (c && c.WHEEL_R) || 19;
+    const chassisGroundY = this.terrain.heightAt(this.chassis.position.x);
+    // Only rescue if the chassis itself is above the terrain surface
+    if (this.chassis.position.y > chassisGroundY + 10) return;
+    const wheels = [this.wheelRear, this.wheelFront];
+    for (let i = 0; i < wheels.length; i++) {
+      const w = wheels[i];
+      if (!w) continue;
+      const wx = w.position.x;
+      if (typeof this.terrain.bridgeAt === 'function' && this.terrain.bridgeAt(wx)) continue;
+      const gy = this.terrain.heightAt(wx);
+      // If wheel center has tunneled below the terrain surface line, pop it back onto the surface
+      if (w.position.y > gy - r * 0.25) {
+        M.Body.setPosition(w, { x: wx, y: gy - r - 2 });
+        if (w.velocity.y > 0) {
+          M.Body.setVelocity(w, { x: w.velocity.x, y: 0 });
+        }
+      }
+    }
+  }
+
   updateTelemetry(dt) {
+    this.rescueSubmergedWheels();
     const c = this.spec;
     const a = this.chassis.angle;
     const cos = Math.cos(a), sin = Math.sin(a);
@@ -313,16 +338,22 @@ class Car {
         this.loopCooldown = 2.0;
         const exitSpeed = Math.max(ls.speed, 9.5);
         const exitX = ls.xc + 45;
-        const exitY = this.terrain.heightAt(exitX) - 20;
         const c = this.spec;
+        const wheelR = c.WHEEL_R || 19;
+        const wheelY = c.WHEEL_Y || 30;
+        const gRear = this.terrain.heightAt(exitX - c.WHEEL_X);
+        const gCenter = this.terrain.heightAt(exitX);
+        const gFront = this.terrain.heightAt(exitX + c.WHEEL_X);
+        const highestGround = Math.min(gRear, gCenter, gFront);
+        const exitY = highestGround - (wheelY + wheelR + 6);
 
         M.Body.setPosition(this.chassis, { x: exitX, y: exitY });
         M.Body.setAngle(this.chassis, 0);
         M.Body.setVelocity(this.chassis, { x: exitSpeed, y: -0.5 });
         M.Body.setAngularVelocity(this.chassis, 0);
 
-        M.Body.setPosition(this.wheelRear, { x: exitX - c.WHEEL_X, y: exitY + c.WHEEL_Y });
-        M.Body.setPosition(this.wheelFront, { x: exitX + c.WHEEL_X, y: exitY + c.WHEEL_Y });
+        M.Body.setPosition(this.wheelRear, { x: exitX - c.WHEEL_X, y: Math.min(exitY + wheelY, gRear - wheelR - 4) });
+        M.Body.setPosition(this.wheelFront, { x: exitX + c.WHEEL_X, y: Math.min(exitY + wheelY, gFront - wheelR - 4) });
         M.Body.setVelocity(this.wheelRear, { x: exitSpeed, y: -0.5 });
         M.Body.setVelocity(this.wheelFront, { x: exitSpeed, y: -0.5 });
 
@@ -335,9 +366,14 @@ class Car {
       }
 
       // In loop guide trajectory:
+      const c = this.spec;
+      const wheelR = c.WHEEL_R || 19;
+      const wheelY = c.WHEEL_Y || 30;
       const theta = ls.theta;
       const x = ls.xc + R * Math.cos(theta);
-      const y = ls.yc - R * Math.sin(theta);
+      // Offset loop center upward by wheel reach so wheels ride on the loop rail instead of digging below ground
+      const loopCenterY = ls.yc - (wheelY + wheelR - 10);
+      const y = loopCenterY - R * Math.sin(theta);
       const alpha = -theta - Math.PI / 2;
 
       // Tangential velocity
@@ -349,23 +385,22 @@ class Car {
       M.Body.setVelocity(this.chassis, { x: vx, y: vy });
       M.Body.setAngularVelocity(this.chassis, -(speed * 60 * dt) / R);
 
-      // Position wheels to match rotated chassis orientation
-      const c = this.spec;
+      // Position wheels to match rotated chassis orientation (clamped above ground surface)
       const cosA = Math.cos(alpha), sinA = Math.sin(alpha);
-      const wxRear = x - c.WHEEL_X * cosA - c.WHEEL_Y * sinA;
-      const wyRear = y - c.WHEEL_X * sinA + c.WHEEL_Y * cosA;
-      const wxFront = x + c.WHEEL_X * cosA - c.WHEEL_Y * sinA;
-      const wyFront = y + c.WHEEL_X * sinA + c.WHEEL_Y * cosA;
+      const wxRear = x - c.WHEEL_X * cosA - wheelY * sinA;
+      const wyRear = Math.min(y - c.WHEEL_X * sinA + wheelY * cosA, this.terrain.heightAt(wxRear) - wheelR - 2);
+      const wxFront = x + c.WHEEL_X * cosA - wheelY * sinA;
+      const wyFront = Math.min(y + c.WHEEL_X * sinA + wheelY * cosA, this.terrain.heightAt(wxFront) - wheelR - 2);
 
       M.Body.setPosition(this.wheelRear, { x: wxRear, y: wyRear });
       M.Body.setVelocity(this.wheelRear, { x: vx, y: vy });
       M.Body.setAngle(this.wheelRear, alpha);
-      this.wheelRear.angularVelocity = speed / c.WHEEL_R;
+      this.wheelRear.angularVelocity = speed / wheelR;
 
       M.Body.setPosition(this.wheelFront, { x: wxFront, y: wyFront });
       M.Body.setVelocity(this.wheelFront, { x: vx, y: vy });
       M.Body.setAngle(this.wheelFront, alpha);
-      this.wheelFront.angularVelocity = speed / c.WHEEL_R;
+      this.wheelFront.angularVelocity = speed / wheelR;
     }
   }
 
