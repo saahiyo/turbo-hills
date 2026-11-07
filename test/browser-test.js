@@ -259,6 +259,20 @@ function check(name, condition, detail) {
   toasts.length = 0;
   api.collideGem();
   check('gem collection awards 1 gem and triggers toast', api.getGems() === 1 && toasts.some(t => t.includes('GEM')), toasts.find(t => t.includes('GEM')));
+
+  toasts.length = 0;
+  const saveCar = {
+    dead: false,
+    invertedTimer: 0.22,
+    x: 200, y: 400,
+    chassis: { angle: 0.1, velocity: { x: 5, y: 0 } },
+    airborne() { return false; },
+    rearWheelGrounded() { return true; },
+    frontWheelGrounded() { return true; },
+    speedKmh() { return 25; }
+  };
+  api.stepStunts(saveCar, 1 / 60);
+  check('recovering from near-inversion triggers CLOSE SAVE stunt', toasts.some(t => t.includes('CLOSE SAVE')), toasts.find(t => t.includes('CLOSE SAVE')));
 }
 
 {
@@ -410,6 +424,36 @@ function check(name, condition, detail) {
   g.state = 'crashing';
   g.setScreen('pause');
   check('cannot pause while the crash animation is running', g.state === 'crashing', g.state);
+
+  // Daily Missions rotation, completion, rewards, and persistence
+  g = makeGame();
+  const mDay1 = g.getDailyMissions('2026-11-07');
+  const mDay2 = g.getDailyMissions('2026-11-08');
+  check('getDailyMissions returns 3 distinct missions and rotates by date',
+    mDay1.length === 3 && new Set(mDay1.map((m) => m.id)).size === 3 &&
+    JSON.stringify(mDay1.map((m) => m.id)) !== JSON.stringify(mDay2.map((m) => m.id)));
+
+  const firstMission = g.getDailyMissions()[0];
+  const preWallet = g.wallet;
+  const preGems = g.gems;
+  const changed = g.recordMissionProgress(firstMission.type, firstMission.target);
+  const expectedCoins = firstMission.currency === 'gem' ? 0 : firstMission.reward;
+  const expectedGems = firstMission.currency === 'gem' ? firstMission.reward : 0;
+  check('recordMissionProgress completes target mission and awards coins/gems',
+    changed === true && g.missionsState.completed[firstMission.id] === true &&
+    g.wallet === preWallet + expectedCoins &&
+    g.gems === preGems + expectedGems);
+
+  const dupComplete = g.recordMissionProgress(firstMission.type, firstMission.target);
+  check('completed daily mission is not rewarded twice on same day', dupComplete === false);
+
+  // Next Unlock / Upgrade Milestone Goal calculation
+  g = makeGame();
+  g.wallet = 15;
+  const nextGoal = g.getNextGoal();
+  check('getNextGoal identifies closest next upgrade/unlock and progress percentage',
+    nextGoal && typeof nextGoal.label === 'string' && nextGoal.cost === 30 && nextGoal.pct === 50,
+    JSON.stringify(nextGoal));
 }
 
 console.log('');

@@ -42,6 +42,8 @@ let nitro = { meter: 100, active: false, glow: 0 };
 let combo = { mult: 1, timer: 0, chain: 0, best: 1 };
 let wheelieTimer = 0;
 let stoppieTimer = 0;
+let nearMissArmed = false;
+let slowMoTimer = 0;
 let particles = [];
 let ruts = [];
 let rutCursor = 0;
@@ -434,7 +436,7 @@ function resetWorld(full) {
   });
   Composite.add(world, startWall);
 
-  stats = { distance: 0, coins: 0, gems: 0, score: 0, stuntScore: 0, fuel: maxFuel() };
+  stats = { distance: 0, coins: 0, pickupCoins: 0, stuntCoins: 0, stageBonusCoins: 0, crates: 0, gems: 0, score: 0, stuntScore: 0, fuel: maxFuel() };
   fuelWarnState = 0;
   fuelSamples = [];
   fuelDrainRate = 0;
@@ -447,6 +449,8 @@ function resetWorld(full) {
   stuntPopupCursor = 0;
   wheelieTimer = 0;
   stoppieTimer = 0;
+  nearMissArmed = false;
+  slowMoTimer = 0;
   runTime = 0;
   particles = [];
   for (let i = 0; i < 320; i++) particles.push({ type: 'spark', x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 0, max: 1, size: 1 });
@@ -529,16 +533,41 @@ function collectPickup(other) {
     const mult = (biome && biome.coinMultiplier) || 1.0;
     const coinGain = Math.max(1, Math.round(1 * mult));
     stats.coins += coinGain;
+    stats.pickupCoins = (stats.pickupCoins || 0) + coinGain;
     nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + ((CFG.NITRO && CFG.NITRO.COIN_REFILL) || 4));
     stats.score += Math.round(CFG.COLLECT.COIN_SCORE * mult);
     if (typeof Game !== 'undefined' && typeof Game.collectCoin === 'function') {
       Game.collectCoin(coinGain);
+    }
+    if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+      Game.recordMissionProgress('coins', coinGain);
     }
     if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.coin === 'function') Game.sound.coin();
     if (typeof spawnCoinBurst === 'function') spawnCoinBurst(pos.x, pos.y);
     else if (typeof spawnSparkles === 'function') spawnSparkles(pos.x, pos.y, 8);
     const multLabel = mult > 1 ? ` (x${mult})` : '';
     if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast(`+${coinGain} COIN${coinGain > 1 ? 'S' : ''}${multLabel}`);
+  } else if (other.label === 'crate') {
+    const biome = terrain && typeof terrain.biomeAt === 'function' ? terrain.biomeAt(pos.x) : null;
+    const mult = (biome && biome.coinMultiplier) || 1.0;
+    const baseCoins = (CFG.COLLECT && CFG.COLLECT.CRATE_COINS) || 5;
+    const coinGain = Math.max(1, Math.round(baseCoins * mult));
+    stats.crates = (stats.crates || 0) + 1;
+    stats.coins += coinGain;
+    stats.pickupCoins = (stats.pickupCoins || 0) + coinGain;
+    stats.score += Math.round(((CFG.COLLECT && CFG.COLLECT.CRATE_SCORE) || 50) * mult);
+    nitro.meter = Math.min((CFG.NITRO && CFG.NITRO.MAX) || 100, nitro.meter + 10);
+    if (typeof Game !== 'undefined' && typeof Game.collectCoin === 'function') {
+      Game.collectCoin(coinGain);
+    }
+    if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+      Game.recordMissionProgress('crates', 1);
+      Game.recordMissionProgress('coins', coinGain);
+    }
+    if (typeof Game !== 'undefined' && Game.sound && typeof Game.sound.coin === 'function') Game.sound.coin();
+    if (typeof spawnCrateBreak === 'function') spawnCrateBreak(pos.x, pos.y);
+    if (typeof spawnCoinBurst === 'function') spawnCoinBurst(pos.x, pos.y);
+    if (typeof Game !== 'undefined' && typeof Game.toast === 'function') Game.toast(`📦 CRATE SMASHED! +${coinGain} COINS`);
   } else {
     const previousFuel = stats.fuel;
     stats.fuel = Math.min(maxFuel(), stats.fuel + CFG.FUEL.CAN_AMOUNT);
@@ -573,7 +602,11 @@ function checkCollectibleCollisions() {
     if (!b || !b.plugin || b.plugin.taken) continue;
     let px = b.position.x;
     let py = b.plugin.baseY != null ? b.plugin.baseY : b.position.y;
-    const pr = (b.label === 'fuel' ? CFG.COLLECT.FUEL_R : (b.label === 'gem' ? ((CFG.COLLECT && CFG.COLLECT.GEM_R) || 14) : CFG.COLLECT.COIN_R)) + 6;
+    const pr = (b.label === 'fuel'
+      ? CFG.COLLECT.FUEL_R
+      : (b.label === 'gem'
+        ? ((CFG.COLLECT && CFG.COLLECT.GEM_R) || 14)
+        : (b.label === 'crate' ? ((CFG.COLLECT && CFG.COLLECT.CRATE_R) || 18) : CFG.COLLECT.COIN_R))) + 6;
 
     // Coin & Gem magnet attraction field with Bézier Curve Trajectory & Nitro Vacuum (HCR feel)
     if (b.label === 'coin' || b.label === 'gem') {
@@ -673,7 +706,7 @@ function onCollisions(evt) {
     const self = isCarPart(pair.bodyA) ? pair.bodyA : pair.bodyB;
     const other = self === pair.bodyA ? pair.bodyB : pair.bodyA;
 
-    if (other.label === 'coin' || other.label === 'gem' || other.label === 'fuel') {
+    if (other.label === 'coin' || other.label === 'gem' || other.label === 'fuel' || other.label === 'crate') {
       collectPickup(other);
       continue;
     }
@@ -779,6 +812,9 @@ function updateStunts(sdt) {
   if (car.dead || Game.state !== 'playing') return;
   if (car.stuntJustCompleted === '360_LOOP') {
     car.stuntJustCompleted = null;
+    if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+      Game.recordMissionProgress('flips', 1);
+    }
     awardStunt('360° LOOP! ⚡', 500, 5, '#00ffcc');
     if (typeof spawnSparkles === 'function') {
       spawnSparkles(car.x, car.y - 20, 25);
@@ -819,15 +855,40 @@ function updateStunts(sdt) {
     // Detect 360-degree rotation (Frontflip / Backflip)
     if (airAngle >= Math.PI * 1.85) {
       airAngle -= Math.PI * 2;
+      if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+        Game.recordMissionProgress('flips', 1);
+      }
       awardStunt('FRONT FLIP!', 500, 5, '#00e5ff');
     } else if (airAngle <= -Math.PI * 1.85) {
       airAngle += Math.PI * 2;
+      if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+        Game.recordMissionProgress('flips', 1);
+      }
       awardStunt('BACK FLIP!', 500, 5, '#ff9100');
+    }
+
+    // Near-Miss / Neck-Save detection: inverted close to the ground
+    const normA = Math.abs(Math.atan2(Math.sin(curAngle), Math.cos(curAngle)));
+    const groundY = (terrain && typeof terrain.heightAt === 'function') ? terrain.heightAt(car.x) : 460;
+    if (normA > 2.05 && (groundY - car.y) < 110) {
+      nearMissArmed = true;
     }
   } else {
     // Landed
     const landedAir = airTime;
     const landedAngle = airAngle;
+    const normLandingA = Math.abs(Math.atan2(Math.sin(car.chassis.angle), Math.cos(car.chassis.angle)));
+    if (car.invertedTimer > 0.16) {
+      nearMissArmed = true;
+    }
+    if (nearMissArmed && normLandingA < 0.72 && !car.dead) {
+      nearMissArmed = false;
+      slowMoTimer = 0.35;
+      awardStunt('CLOSE SAVE! 🔥', 250, 3, '#ff6d00');
+    }
+    if (landedAir >= 0.45 && typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+      Game.recordMissionProgress('airtime', landedAir);
+    }
     if (landedAir >= (ST.CLEAN_LANDING_MIN_AIR || 0.7)) {
       const dev = Math.abs(Math.atan2(Math.sin(car.chassis.angle), Math.cos(car.chassis.angle)));
       const rG = typeof car.rearWheelGrounded === 'function' ? car.rearWheelGrounded() : car.isGrounded(car.wheelRear);
@@ -895,6 +956,10 @@ function triggerStunt(label, scorePts, coins, col = '#ffd600') {
   stats.stuntScore += scorePts;
   stats.score += scorePts;
   stats.coins += coins;
+  stats.stuntCoins = (stats.stuntCoins || 0) + coins;
+  if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+    Game.recordMissionProgress('stunts', 1);
+  }
   // Stunts are the main nitro economy now: passive regen is deliberately slow,
   // so flipping/wheelieing is what actually pays for the next boost.
   const N = CFG.NITRO || {};
@@ -1067,6 +1132,11 @@ function gameOver(reason) {
   Game.gameOver(reason, {
     distance,
     coins: stats.coins,
+    gems: stats.gems || 0,
+    pickupCoins: stats.pickupCoins || 0,
+    stuntCoins: stats.stuntCoins || 0,
+    stageBonusCoins: stats.stageBonusCoins || 0,
+    cratesSmashed: stats.crates || 0,
     score: stats.score,
   }, car ? car.crashReason : null);
 }
@@ -1542,10 +1612,15 @@ function draw() {
   }
 
   if (state === 'playing') readInput();
-  runTime += dt / 1000;
+  let physDt = dt;
+  if (slowMoTimer > 0) {
+    slowMoTimer = Math.max(0, slowMoTimer - dt / 1000);
+    if (!reducedMotion) physDt = dt * 0.45;
+  }
+  runTime += physDt / 1000;
   effectTime += dt / 1000;
 
-  stepPhysics(Game.state, dt);
+  stepPhysics(Game.state, physDt);
   const alpha = clamp(accumulator.value / CFG.PHYSICS.STEP, 0, 1);
   terrain.ensureAround(cam.x);
   updateCamera(dt, alpha);
@@ -1555,6 +1630,9 @@ function draw() {
 
   if (state === 'playing' && Game.state === 'playing') {
     stats.distance = Math.max(0, (car.x - car.spawnX) / CFG.WORLD.PX_PER_M);
+    if (typeof Game !== 'undefined' && typeof Game.recordMissionProgress === 'function') {
+      Game.recordMissionProgress('distance', stats.distance, true);
+    }
     stats.score = stats.coins * CFG.COLLECT.COIN_SCORE +
       Math.floor(stats.distance / CFG.SCORE.DIST_DIV) * CFG.SCORE.DIST_DIV + stats.stuntScore;
     const biome = terrain.biomeAt(car.x);
@@ -1567,6 +1645,7 @@ function draw() {
         // Stage checkpoint clear bonus and refuel (Hill Climb Racing milestone reward)
         if (!isInitial && biome.stageBonus > 0) {
           stats.coins += biome.stageBonus;
+          stats.stageBonusCoins = (stats.stageBonusCoins || 0) + biome.stageBonus;
           if (typeof Game.collectCoin === 'function') {
             for (let i = 0; i < biome.stageBonus; i++) Game.collectCoin();
           }
@@ -1671,25 +1750,62 @@ function drawStuntPopups(dt) {
   }
 }
 
+function nightFactorAt(x) {
+  const biomes = (CFG.TERRAIN && CFG.TERRAIN.BIOMES) || [];
+  const blend = (CFG.TERRAIN && CFG.TERRAIN.BIOME_BLEND) || 600;
+  const biomeNight = [0.0, 0.18, 0.30, 0.95, 0.85];
+  let nf = biomeNight[0];
+  for (let i = 1; i < biomes.length; i++) {
+    const t = smoothstep(biomes[i].start - blend / 2, biomes[i].start + blend / 2, x);
+    nf = lerp(nf, biomeNight[i] != null ? biomeNight[i] : 0.5, t);
+  }
+  // Subtle distance-based day-to-dusk-to-night cycle every ~1400m
+  const distM = Math.max(0, x / ((CFG.WORLD && CFG.WORLD.PX_PER_M) || 60));
+  const cycle = Math.max(0, Math.sin((distM / 1400) * Math.PI * 2 - 1.1)) * 0.45;
+  return clamp(Math.max(nf, cycle), 0, 1);
+}
+
 function drawSky() {
   const palette = terrainPaletteAt(cam.x);
+  const nf = nightFactorAt(cam.x);
+  const skyTop = nf > 0.05 ? lerpColor(palette.skyTop, color(8, 12, 28), nf * 0.65) : palette.skyTop;
+  const skyBot = nf > 0.05 ? lerpColor(palette.skyBottom, color(22, 26, 52), nf * 0.55) : palette.skyBottom;
   const g = drawingContext.createLinearGradient(0, 0, 0, height);
-  g.addColorStop(0, palette.skyTop.toString());
-  g.addColorStop(0.34, lerpColor(palette.skyTop, palette.skyBottom, 0.28).toString());
-  g.addColorStop(0.68, lerpColor(palette.skyTop, palette.skyBottom, 0.72).toString());
-  g.addColorStop(1, palette.skyBottom.toString());
+  g.addColorStop(0, skyTop.toString());
+  g.addColorStop(0.34, lerpColor(skyTop, skyBot, 0.28).toString());
+  g.addColorStop(0.68, lerpColor(skyTop, skyBot, 0.72).toString());
+  g.addColorStop(1, skyBot.toString());
   drawingContext.fillStyle = g;
   drawingContext.fillRect(0, 0, width, height);
 
+  // Twinkling sky starfield during dusk/night/Moon Valley/Volcano
+  if (nf > 0.15) {
+    noStroke();
+    const starAlpha = clamp((nf - 0.15) / 0.65, 0, 1);
+    for (let i = 0; i < 36; i++) {
+      const sx = ((hash1(i * 19.3 + 2.1) * (width + 200) - cam.x * 0.015) % (width + 200) + (width + 200)) % (width + 200) - 100;
+      const sy = hash1(i * 31.7 + 5.4) * (height * 0.46);
+      const twinkle = 0.55 + 0.45 * Math.sin(effectTime * (2.0 + (i % 4)) + i * 1.7);
+      fill(235, 244, 255, Math.round(210 * starAlpha * twinkle));
+      circle(sx, sy, (i % 5 === 0) ? 2.6 : 1.7);
+    }
+  }
+
   const sunX = width * 0.78, sunY = height * 0.17;
   const rg = drawingContext.createRadialGradient(sunX, sunY, 8, sunX, sunY, 190);
-  rg.addColorStop(0, 'rgba(255,246,205,0.95)');
-  rg.addColorStop(0.22, 'rgba(255,231,150,0.5)');
-  rg.addColorStop(1, 'rgba(255,231,150,0)');
+  if (nf > 0.5) {
+    rg.addColorStop(0, 'rgba(210,230,255,0.85)');
+    rg.addColorStop(0.25, 'rgba(150,190,255,0.32)');
+    rg.addColorStop(1, 'rgba(120,160,255,0)');
+  } else {
+    rg.addColorStop(0, 'rgba(255,246,205,0.95)');
+    rg.addColorStop(0.22, 'rgba(255,231,150,0.5)');
+    rg.addColorStop(1, 'rgba(255,231,150,0)');
+  }
   drawingContext.fillStyle = rg;
   drawingContext.fillRect(sunX - 200, sunY - 200, 400, 400);
   noStroke();
-  fill(255, 249, 220);
+  fill(nf > 0.5 ? color(230, 240, 255) : color(255, 249, 220));
   circle(sunX, sunY, 62);
 }
 
@@ -2686,6 +2802,46 @@ function drawCollectibles() {
       pop();
       continue;
     }
+    if (pl.type === 'crate') {
+      const groundSlope = terrain ? terrain.slopeAt(x, 10) : 0;
+      const groundY = terrain ? terrain.heightAt(x) : y + 18;
+      push();
+      translate(x, groundY - 14);
+      rotate(groundSlope);
+      rectMode(CENTER);
+      // Outer wooden crate frame
+      stroke('#271c19');
+      strokeWeight(2.2);
+      fill('#8d6e63');
+      rect(0, 0, 32, 32, 4);
+      // Inner recessed wood planks
+      fill('#a1887f');
+      rect(0, 0, 24, 24, 2);
+      // Diagonal brace & plank seams
+      stroke('#4e342e');
+      strokeWeight(2);
+      line(-11, -11, 11, 11);
+      line(-11, 11, 11, -11);
+      // Corner iron rivets
+      noStroke();
+      fill('#d7ccc8');
+      circle(-12, -12, 3);
+      circle(12, -12, 3);
+      circle(-12, 12, 3);
+      circle(12, 12, 3);
+      // Gold coin star badge in center
+      stroke('#78350f');
+      strokeWeight(1.5);
+      fill('#fbbf24');
+      circle(0, 0, 13);
+      noStroke();
+      fill('#78350f');
+      textSize(9);
+      textAlign(CENTER, CENTER);
+      text('★', 0, 0.5);
+      pop();
+      continue;
+    }
     if (sheetReady && (pl.type === 'coin' || pl.type === 'fuel')) {
       if (pl.type === 'coin') {
         // Two-frame spin: wide star-front <-> thin edge, like a flipping coin.
@@ -2783,6 +2939,16 @@ function spawnCoinBurst(x, y) {
   }
 }
 
+function spawnCrateBreak(x, y) {
+  const count = reducedMotion ? 5 : 12;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * TWO_PI + (Math.random() - 0.5) * 0.6;
+    const sp = 2.5 + Math.random() * 4.5;
+    writeParticle('debris', x + (Math.random() - 0.5) * 14, y + (Math.random() - 0.5) * 14,
+      Math.cos(a) * sp, -Math.abs(Math.sin(a) * sp) - 1.8, 0.16, random(22, 42), random(4, 8));
+  }
+}
+
 function spawnLandingParticle(x, y, severity, index) {
   const side = index % 2 ? 1 : -1;
   writeParticle('debris', x + side * random(1, 7), y, side * random(0.5, 1.5) + car.chassis.velocity.x * 0.08, -random(0.8, 2.2) - severity, 0.11, random(16, 30), random(1.5, 3.5));
@@ -2850,6 +3016,9 @@ function updateParticles(dt) {
     } else if (p.type === 'ash') {
       p.vx += Math.sin(effectTime * 2.2 + p.y * 0.015) * 0.012 * f;
       p.vy = Math.max(p.vy - 0.002 * f, 0.12);
+    } else if (p.type === 'ember') {
+      p.vx += Math.sin(effectTime * 3.4 + p.y * 0.025) * 0.028 * f;
+      p.vy = Math.max(p.vy - 0.012 * f, -1.35);
     }
     p.x += p.vx * f;
     p.y += p.vy * f;
@@ -2911,6 +3080,11 @@ function drawParticles() {
     } else if (p.type === 'star') {
       fill(210, 230, 255, 200 * k);
       circle(p.x, p.y, p.size);
+    } else if (p.type === 'ember') {
+      fill(255, 90, 20, 90 * k);
+      circle(p.x, p.y, p.size * 2.2);
+      fill(255, 195, 60, 240 * k);
+      circle(p.x, p.y, p.size);
     } else {
       fill(255, 232, 130, 230 * k);
       circle(p.x, p.y, p.size * k + 1);
@@ -2964,13 +3138,16 @@ function updateWeather(dt) {
   if (!terrain || !cam) return;
   const biome = terrain.biomeAt(cam.x).index;
   weatherTimer += dt / 1000;
-  const rate = reducedMotion ? 0.5 : (biome === 2 ? 22 : (biome === 1 ? 8 : 4));
+  const rate = reducedMotion ? 0.5 : (biome === 4 ? 18 : (biome === 2 ? 22 : (biome === 1 ? 8 : 4)));
   while (weatherTimer >= 1 / rate) {
     weatherTimer -= 1 / rate;
     const zoom = Math.max(0.35, cam.zoom || 1);
     const x = cam.x + (Math.random() - 0.5) * (width / zoom + 240);
     const y = cam.y - (height / zoom) / 2 - Math.random() * 120;
-    if (biome === 3) {
+    if (biome === 4) {
+      const emberY = cam.y + (height / zoom) * 0.35 + Math.random() * 90;
+      writeParticle('ember', x, emberY, (Math.random() - 0.5) * 0.6, -0.55 - Math.random() * 0.65, -0.004, 180 + Math.random() * 110, 2.0 + Math.random() * 2.4);
+    } else if (biome === 3) {
       writeParticle('star', x, y, (Math.random() - 0.5) * 0.1, 0.05 + Math.random() * 0.15, 0, 300 + Math.random() * 150, 1.2 + Math.random() * 1.8);
     } else if (biome === 2) {
       writeParticle('snow', x, y, (Math.random() - 0.5) * 0.25, 0.25 + Math.random() * 0.35, 0, 260 + Math.random() * 120, 2.2 + Math.random() * 2.4);
@@ -3023,6 +3200,14 @@ function drawVignette() {
   if (!vignetteGradient) refreshVignette();
   ctx.fillStyle = vignetteGradient;
   ctx.fillRect(0, 0, width, height);
+  if (slowMoTimer > 0 && !reducedMotion) {
+    const k = clamp(slowMoTimer / 0.35, 0, 1);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 160, 0, ${(0.48 * k).toFixed(3)})`;
+    ctx.lineWidth = 10 * k;
+    ctx.strokeRect(0, 0, width, height);
+    ctx.restore();
+  }
 }
 
 /* ---------------- juice: hit-stop, haptics, color grade, speed lines ---------------- */
@@ -3320,8 +3505,57 @@ function drawBoostFlames(alpha = 1) {
   ctx.restore();
 }
 
+function drawHeadlights(alpha = 1) {
+  if (!car || !car.chassis) return;
+  const nf = nightFactorAt(car.x);
+  if (nf < 0.12) return;
+  const intensity = clamp((nf - 0.12) / 0.55, 0, 1);
+  const spec = car.spec || CFG.CAR;
+  const pose = interpolatedBodyPose(car.chassis, alpha);
+  const w = spec.WIDTH || 104;
+  const hx = w * 0.48;
+  const hy = -2;
+  const beamLen = 220 + (w * 0.6);
+
+  const ctx = drawingContext;
+  ctx.save();
+  ctx.translate(pose.x, pose.y);
+  ctx.rotate(pose.angle);
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Volumetric forward headlight cone
+  const g = ctx.createLinearGradient(hx, hy, hx + beamLen, hy + 18);
+  g.addColorStop(0, `rgba(255, 248, 200, ${(0.52 * intensity).toFixed(3)})`);
+  g.addColorStop(0.35, `rgba(255, 232, 140, ${(0.24 * intensity).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(255, 220, 110, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(hx, hy - 5);
+  ctx.lineTo(hx + beamLen, hy - 48);
+  ctx.lineTo(hx + beamLen, hy + 64);
+  ctx.lineTo(hx, hy + 5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bright headlight lens flare
+  ctx.fillStyle = `rgba(255, 252, 220, ${(0.88 * intensity).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 5.5, 0, TWO_PI);
+  ctx.fill();
+
+  // Red taillight glow (brightens when braking)
+  const brakeBoost = (typeof input !== 'undefined' && input && input.brake) ? 1.45 : 0.75;
+  ctx.fillStyle = `rgba(255, 50, 50, ${clamp(0.65 * intensity * brakeBoost, 0, 0.95).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(-w * 0.48, hy, 4.5 * brakeBoost, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawCar(alpha = 1) {
   drawBoostFlames(alpha);
+  drawHeadlights(alpha);
   const spec = (car && car.spec) || CFG.CAR;
   const chassisPose = interpolatedBodyPose(car.chassis, alpha);
 

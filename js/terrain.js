@@ -277,6 +277,17 @@ class Terrain {
       }
     }
 
+    // Breakable Coin Crate cadence: wooden supply crate resting on the trail
+    if (index >= 1 && index % 3 === 1 && hash1(index * 19.3 + this.seed) < 0.78) {
+      const crateX = index * chunkW + chunkW * 0.78;
+      if (!this.bridgeAt(crateX) && !this.loopAt(crateX)) {
+        const id = `${index}_crate`;
+        if (!this.collected.has(id)) {
+          collectibles.push(this._makePickup(crateX, this.heightAt(crateX) - 18, 'crate', id));
+        }
+      }
+    }
+
     // HCR LoopBlock: 360° vertical stunt loop tracking
     const loop = this.loopAt(index * chunkW + chunkW * 0.5);
     if (loop && !this.loops.has(index)) {
@@ -386,7 +397,11 @@ class Terrain {
   }
 
   _makePickup(x, y, type, id) {
-    const r = type === 'coin' ? CFG.COLLECT.COIN_R : (type === 'gem' ? (CFG.COLLECT.GEM_R || 14) : CFG.COLLECT.FUEL_R);
+    const r = type === 'coin'
+      ? CFG.COLLECT.COIN_R
+      : (type === 'gem'
+        ? (CFG.COLLECT.GEM_R || 14)
+        : (type === 'crate' ? (CFG.COLLECT.CRATE_R || 18) : CFG.COLLECT.FUEL_R));
     const body = M.Bodies.circle(x, y, r + 4, {
       isStatic: true,
       isSensor: true,

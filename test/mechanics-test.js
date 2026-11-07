@@ -245,5 +245,23 @@ function world() {
   );
 }
 
+
+// HCR Breakable Crates: Wooden supply crates spawn along terrain chunks
+{
+  const w = world();
+  const chunkW = CFG.TERRAIN.SPACING * CFG.TERRAIN.POINTS_PER_CHUNK;
+  for (let c = 2; c <= 12; c++) {
+    w.terrain.ensureAround(c * chunkW);
+  }
+  let crateCount = 0;
+  for (const p of w.terrain.activeCollectibles()) {
+    if (p.label === 'crate') crateCount++;
+  }
+  failures += !check('Terrain spawns breakable wooden supply crates along the course',
+    crateCount >= 2,
+    `crates=${crateCount}`
+  );
+}
+
 process.exit(failures ? 1 : 0);
 

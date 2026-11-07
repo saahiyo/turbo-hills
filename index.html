@@ -201,7 +201,14 @@
        <div class="record-strip" role="status" aria-label="Personal best score"><span>PERSONAL BEST</span><strong><b id="menu-best">0</b> <small>POINTS</small></strong></div>
         <button id="btn-start" class="btn primary">▶ PLAY</button>
         <button id="btn-garage" class="btn ghost">WORKSHOP <span id="menu-wallet">0</span> <svg class="hcr-coin-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/><circle cx="8" cy="8" r="5" fill="#FBBF24"/><path d="M8 4.2L9.1 6.5L11.5 6.8L9.8 8.4L10.2 10.8L8 9.6L5.8 10.8L6.2 8.4L4.5 6.8L6.9 6.5L8 4.2Z" fill="#78350F"/></svg> · <span id="menu-gems">0</span> <svg class="hcr-gem-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 2.5H11L14.5 6.5L8 14L1.5 6.5L5 2.5Z" fill="#06B6D4" stroke="#0891B2" stroke-width="1.1"/><path d="M5 2.5L8 6.5M11 2.5L8 6.5V14M1.5 6.5H14.5M4.5 6.5L8 14L11.5 6.5" stroke="#A5F3FC" stroke-width="0.9" stroke-linejoin="round"/></svg></button>
-        <p class="fine-print">Collect tokens & gems · refuel at the trail · keep your wheels down</p>
+        <div id="daily-missions" class="missions-board" aria-label="Daily missions">
+          <div class="missions-header">
+            <span>🎯 DAILY MISSIONS</span>
+            <strong id="missions-progress-badge">0/3 DONE</strong>
+          </div>
+          <div id="daily-missions-list" class="missions-list"></div>
+        </div>
+        <p class="fine-print">Collect tokens & gems · smash crates · keep your wheels down</p>
       </div>
     </div>
 
@@ -327,11 +334,11 @@
                     <h3>Monster Crusher</h3>
                     <span class="vehicle-cost-badge">250 COINS</span>
                   </div>
-                  <p>Giant 36px bouncy tires & massive torque</p>
+                  <p>Giant 30px bouncy tires & massive torque</p>
                   <div class="stat-bars">
-                     <div class="stat-bar-row" aria-label="Speed 65"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
-                     <div class="stat-bar-row" aria-label="Power 95"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
-                     <div class="stat-bar-row" aria-label="Agility 85"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
+                     <div class="stat-bar-row" aria-label="Speed 84"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:84%"></div></div><output>84</output></div>
+                     <div class="stat-bar-row" aria-label="Power 99"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:99%"></div></div><output>99</output></div>
+                     <div class="stat-bar-row" aria-label="Agility 89"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:89%"></div></div><output>89</output></div>
                   </div>
                 </div>
                 <button id="btn-vehicle-monster" class="btn primary vehicle-action-btn" data-id="monster">UNLOCK · 250 COINS</button>
@@ -347,7 +354,7 @@
                   <p>Lightweight speed demon with high air agility</p>
                   <div class="stat-bars">
                      <div class="stat-bar-row" aria-label="Speed 95"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
-                     <div class="stat-bar-row" aria-label="Power 65"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div><output>65</output></div>
+                     <div class="stat-bar-row" aria-label="Power 82"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:82%"></div></div><output>82</output></div>
                      <div class="stat-bar-row" aria-label="Agility 80"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
                   </div>
                 </div>
@@ -364,7 +371,7 @@
                   <p>Ultra agile 2-wheeler for insane flips</p>
                   <div class="stat-bars">
                      <div class="stat-bar-row" aria-label="Speed 85"><span>SPD</span><div class="bar-track"><div class="bar-fill" style="width:85%"></div></div><output>85</output></div>
-                     <div class="stat-bar-row" aria-label="Power 80"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:80%"></div></div><output>80</output></div>
+                     <div class="stat-bar-row" aria-label="Power 82"><span>PWR</span><div class="bar-track"><div class="bar-fill" style="width:82%"></div></div><output>82</output></div>
                      <div class="stat-bar-row" aria-label="Agility 95"><span>AGL</span><div class="bar-track"><div class="bar-fill" style="width:95%"></div></div><output>95</output></div>
                   </div>
                 </div>
@@ -400,6 +407,7 @@
       <div class="panel small">
         <h2>PAUSED</h2>
         <div class="pause-readout" aria-label="Current race stats"><span><b id="pause-distance">0</b><small>DISTANCE</small></span><span><b id="pause-score">0</b><small>SCORE</small></span><span><b id="pause-fuel">100%</b><small>FUEL</small></span></div>
+        <div id="pause-missions-list" class="missions-list pause-missions"></div>
         <button id="btn-resume" class="btn primary">RESUME</button>
         <button id="btn-quit" class="btn ghost">MAIN MENU</button>
       </div>
@@ -417,6 +425,19 @@
           <div class="stat"><span class="stat-label">Score</span><span id="over-score" class="stat-value">0</span></div>
           <div class="stat best"><span class="stat-label">Best</span><span id="over-best" class="stat-value">0</span></div>
           <div class="stat combo-stat"><span class="stat-label">Best combo</span><span id="over-combo" class="stat-value">x1.0</span></div>
+        </div>
+        <div id="over-breakdown" class="over-breakdown" aria-label="Run coin breakdown">
+          <span id="over-bd-trail">🪙 0 TRAIL</span>
+          <span id="over-bd-stunts">🔥 0 STUNT</span>
+          <span id="over-bd-stages">🏁 0 STAGE</span>
+          <span id="over-bd-crates">📦 0 CRATE</span>
+        </div>
+        <div id="over-next-goal" class="over-next-goal">
+          <div class="over-goal-top">
+            <span id="over-goal-label" class="over-goal-label">NEXT UNLOCK</span>
+            <span id="over-goal-text" class="over-goal-text">0 / 100 🪙</span>
+          </div>
+          <div class="over-goal-track"><span id="over-goal-fill" class="over-goal-fill" style="width:0%"></span></div>
         </div>
         <div id="new-best" class="new-best hidden">🏆 NEW BEST!</div>
         <button id="btn-retry" class="btn primary">↻ RETRY</button>

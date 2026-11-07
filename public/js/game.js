@@ -642,7 +642,9 @@ const Preloader = {
 
   trackAssets() {
     const imgIds = [
-      'car-sprites-source',
+      'starter-car-sprites-source',
+      'buggy-sprites-source',
+      'moto-sprites-source',
       'monster-sprites-source',
       'pickups-source',
       'terrain-source',
@@ -780,10 +782,122 @@ const Game = {
   unlockedMonsterSkins: ['orange', 'red', 'blue'],
   selectedMonsterSkin: 'orange',
   garageTab: 'vehicles',
+  missionsState: { date: '', progress: {}, completed: {} },
   hudCache: {},
   _saveDirty: false,
   overTimer: null,
   state: 'menu',   // menu | playing | paused | over
+
+  todayKey() {
+    try { return new Date().toISOString().slice(0, 10); } catch (e) { return '2026-10-21'; }
+  },
+
+  getDailyMissions(dateKey) {
+    const day = dateKey || (this.missionsState && this.missionsState.date) || this.todayKey();
+    if (!this.missionsState || this.missionsState.date !== day) {
+      this.missionsState = { date: day, progress: {}, completed: {} };
+    }
+    const pool = (typeof CFG !== 'undefined' && Array.isArray(CFG.MISSIONS) && CFG.MISSIONS.length)
+      ? CFG.MISSIONS
+      : [
+          { id: 'dist_500', type: 'distance', target: 500, reward: 40, currency: 'coin', icon: '🏁', text: 'Drive 500m in a run' },
+          { id: 'coins_25', type: 'coins', target: 25, reward: 35, currency: 'coin', icon: '🪙', text: 'Collect 25 coins' },
+          { id: 'flips_3', type: 'flips', target: 3, reward: 50, currency: 'coin', icon: '🌀', text: 'Land 3 flips' },
+        ];
+    let h = 2166136261;
+    for (let i = 0; i < day.length; i++) {
+      h ^= day.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const distPool = pool.filter((m) => m.type === 'distance');
+    const collectPool = pool.filter((m) => m.type === 'coins' || m.type === 'crates');
+    const stuntPool = pool.filter((m) => m.type === 'flips' || m.type === 'stunts' || m.type === 'airtime');
+    if (distPool.length && collectPool.length && stuntPool.length) {
+      return [
+        distPool[h % distPool.length],
+        collectPool[((h >>> 5) + 1) % collectPool.length],
+        stuntPool[((h >>> 11) + 2) % stuntPool.length],
+      ];
+    }
+    const selected = [];
+    for (let i = 0; i < pool.length && selected.length < 3; i++) {
+      selected.push(pool[(h + i) % pool.length]);
+    }
+    return selected;
+  },
+
+  recordMissionProgress(type, amount = 1, isHighWaterMark = false) {
+    if (!amount || amount <= 0) return false;
+    const missions = this.getDailyMissions();
+    let changed = false;
+    for (const m of missions) {
+      if (!m || m.type !== type) continue;
+      if (this.missionsState.completed[m.id]) continue;
+      const prev = Number(this.missionsState.progress[m.id]) || 0;
+      const next = Math.min(m.target, isHighWaterMark ? Math.max(prev, Math.floor(amount)) : Math.round((prev + amount) * 10) / 10);
+      if (next !== prev) {
+        this.missionsState.progress[m.id] = next;
+        changed = true;
+      }
+      if (next >= m.target && !this.missionsState.completed[m.id]) {
+        this.missionsState.completed[m.id] = true;
+        changed = true;
+        if (m.currency === 'gem') {
+          this.collectGem(m.reward);
+          if (this.sound && typeof this.sound.gem === 'function') this.sound.gem();
+        } else {
+          this.collectCoin(m.reward);
+          if (this.sound && typeof this.sound.purchase === 'function') this.sound.purchase();
+        }
+        const unit = m.currency === 'gem' ? 'GEMS' : 'COINS';
+        this.toast(`🎯 MISSION DONE: ${m.text.toUpperCase()} (+${m.reward} ${unit})`);
+      }
+    }
+    if (changed) {
+      this.markSaveDirty();
+      this.renderMissions();
+    }
+    return changed;
+  },
+
+  renderMissions() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const missions = this.getDailyMissions();
+    let doneCount = 0;
+    for (const m of missions) {
+      if (this.missionsState && this.missionsState.completed && this.missionsState.completed[m.id]) doneCount++;
+    }
+    this.setText('missions-progress-badge', `${doneCount}/${missions.length} DONE`);
+    const containers = [
+      document.getElementById('daily-missions-list'),
+      document.getElementById('pause-missions-list'),
+    ];
+    for (const container of containers) {
+      if (!container || typeof document.createElement !== 'function') continue;
+      container.innerHTML = '';
+      for (const m of missions) {
+        const done = !!(this.missionsState.completed && this.missionsState.completed[m.id]);
+        const prog = done ? m.target : Math.min(m.target, Math.floor(Number(this.missionsState.progress[m.id]) || 0));
+        const pct = Math.min(100, Math.round((prog / Math.max(1, m.target)) * 100));
+        const row = document.createElement('div');
+        row.className = 'mission-row' + (done ? ' completed' : '');
+        const rewardUnit = m.currency === 'gem' ? '💎' : '🪙';
+        row.innerHTML =
+          `<span class="mission-icon">${m.icon || '🎯'}</span>` +
+          `<div class="mission-body">` +
+            `<div class="mission-top">` +
+              `<span class="mission-title">${m.text}</span>` +
+              `<span class="mission-reward">${done ? '✓ CLAIMED' : `+${m.reward} ${rewardUnit}`}</span>` +
+            `</div>` +
+            `<div class="mission-bar-wrap">` +
+              `<div class="mission-bar-track"><div class="mission-bar-fill" style="width:${pct}%"></div></div>` +
+              `<span class="mission-count">${prog}/${m.target}</span>` +
+            `</div>` +
+          `</div>`;
+        container.appendChild(row);
+      }
+    }
+  },
 
   clearGameOverTimer() {
     if (this.overTimer !== null) {
@@ -811,6 +925,7 @@ const Game = {
     this.setText('hud-best', this.best);
     this.setText('menu-best', this.best);
     this.updateWallet();
+    this.renderMissions();
 
     if (this.preloader && typeof this.preloader.init === 'function') {
       this.preloader.init();
@@ -942,6 +1057,16 @@ const Game = {
     if (data.selectedMonsterSkin && this.unlockedMonsterSkins.includes(data.selectedMonsterSkin)) {
       this.selectedMonsterSkin = data.selectedMonsterSkin;
     }
+    const today = this.todayKey();
+    if (data.missionsState && typeof data.missionsState === 'object' && data.missionsState.date === today) {
+      this.missionsState = {
+        date: today,
+        progress: (data.missionsState.progress && typeof data.missionsState.progress === 'object') ? { ...data.missionsState.progress } : {},
+        completed: (data.missionsState.completed && typeof data.missionsState.completed === 'object') ? { ...data.missionsState.completed } : {},
+      };
+    } else {
+      this.missionsState = { date: today, progress: {}, completed: {} };
+    }
   },
 
   // Coins only mark progress dirty; the actual localStorage write happens on
@@ -1057,6 +1182,7 @@ const Game = {
         selectedVehicle: this.selectedVehicle,
         unlockedMonsterSkins: this.unlockedMonsterSkins,
         selectedMonsterSkin: this.selectedMonsterSkin,
+        missionsState: this.missionsState,
       }));
     } catch (e) {}
   },
@@ -1176,6 +1302,17 @@ const Game = {
       if (card) {
         card.classList.toggle('active-vehicle', isSelected);
         card.classList.toggle('inspected-vehicle', isInspected);
+        if (v.stats && typeof card.querySelectorAll === 'function') {
+          const rows = card.querySelectorAll('.stat-bar-row');
+          const vals = [v.stats.speed, v.stats.climb, v.stats.balance];
+          rows.forEach((r, idx) => {
+            if (vals[idx] == null) return;
+            const fill = r.querySelector('.bar-fill');
+            const out = r.querySelector('output');
+            if (fill && fill.style) fill.style.width = vals[idx] + '%';
+            if (out) out.textContent = vals[idx];
+          });
+        }
       }
 
       if (isSelected) {
@@ -1331,6 +1468,7 @@ const Game = {
     }
     document.getElementById('hud').classList.toggle('hidden', name === 'menu' || name === 'garage');
     if (name === 'menu') {
+      this.renderMissions();
       document.getElementById('screen-menu').classList.remove('hidden');
       const startBtn = document.getElementById('btn-start');
       if (startBtn) setTimeout(() => startBtn.focus(), 60);
@@ -1343,6 +1481,7 @@ const Game = {
       if (driveBtn) setTimeout(() => driveBtn.focus(), 60);
     }
     if (name === 'pause') {
+      this.renderMissions();
       document.getElementById('screen-pause').classList.remove('hidden');
       const resumeBtn = document.getElementById('btn-resume');
       if (resumeBtn) setTimeout(() => resumeBtn.focus(), 60);
@@ -1553,6 +1692,31 @@ const Game = {
     }, 3000);
   },
 
+  getNextGoal() {
+    const candidates = [];
+    const upgLabels = { engine: 'ENGINE', tank: 'FUEL TANK', suspension: 'SUSPENSION' };
+    for (const key of ['engine', 'tank', 'suspension']) {
+      const lvl = (this.upgrades && this.upgrades[key]) || 0;
+      const costs = (this.upgradeCosts && this.upgradeCosts[key]) || [];
+      const cost = costs[lvl];
+      if (cost != null) {
+        candidates.push({ label: `NEXT UPGRADE: ${upgLabels[key]} LV.${lvl + 1}`, cost });
+      }
+    }
+    for (const v of (CFG.VEHICLES || [])) {
+      if (v.cost > 0 && !(this.unlockedVehicles || []).includes(v.id)) {
+        candidates.push({ label: `NEXT UNLOCK: ${v.name.toUpperCase()}`, cost: v.cost });
+      }
+    }
+    if (!candidates.length) {
+      return { label: 'GARAGE FULLY MAXED! 🏆', cost: 1, wallet: 1, pct: 100 };
+    }
+    candidates.sort((a, b) => a.cost - b.cost);
+    const target = candidates.find((c) => c.cost > this.wallet) || candidates[0];
+    const pct = clamp(Math.round((this.wallet / Math.max(1, target.cost)) * 100), 0, 100);
+    return { label: target.label, cost: target.cost, wallet: this.wallet, pct };
+  },
+
   gameOver(reason, stats, detail) {
     if (this.state !== 'playing') return;
     this.state = 'crashing';
@@ -1576,6 +1740,22 @@ const Game = {
     const overGemsEl = document.getElementById('over-gems');
     if (overGemsEl) overGemsEl.textContent = (stats.gems || 0) + ' GEMS';
     document.getElementById('over-score').textContent = stats.score;
+
+    // Post-run breakdown & Next Unlock milestone progress
+    const trailCoins = Math.max(0, Number(stats.pickupCoins != null ? stats.pickupCoins : stats.coins) || 0);
+    const stuntCoins = Math.max(0, Number(stats.stuntCoins) || 0);
+    const stageCoins = Math.max(0, Number(stats.stageBonusCoins) || 0);
+    const cratesHit = Math.max(0, Number(stats.cratesSmashed) || 0);
+    this.setText('over-bd-trail', `🪙 ${trailCoins} TRAIL`);
+    this.setText('over-bd-stunts', `🔥 ${stuntCoins} STUNT`);
+    this.setText('over-bd-stages', `🏁 ${stageCoins} STAGE`);
+    this.setText('over-bd-crates', `📦 ${cratesHit} CRATE`);
+
+    const goal = this.getNextGoal();
+    this.setText('over-goal-label', goal.label);
+    this.setText('over-goal-text', goal.pct >= 100 && goal.cost > 1 ? `READY TO BUY! (${this.wallet} 🪙)` : `${this.wallet} / ${goal.cost} 🪙 (${goal.pct}%)`);
+    const goalFill = document.getElementById('over-goal-fill');
+    if (goalFill && goalFill.style) goalFill.style.width = `${goal.pct}%`;
 
     const isBest = stats.score > this.best;
     if (isBest) {
