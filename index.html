@@ -280,6 +280,22 @@
               <div class="showcase-action">
                 <button id="showcase-action-btn" class="btn primary showcase-main-btn" type="button">SELECTED ✓</button>
               </div>
+
+              <!-- Live Workshop Tuning Summary Strip -->
+              <div class="showcase-tuning-strip" id="showcase-tuning-strip" aria-label="Installed workshop upgrades">
+                <div class="tuning-chip" data-upgrade-tab="engine">
+                  <span class="tuning-chip-top"><span>⚙️ ENGINE</span><strong id="showcase-upg-engine">LV.0/3</strong></span>
+                  <span class="tuning-mini-pips" id="showcase-pips-engine"><i></i><i></i><i></i></span>
+                </div>
+                <div class="tuning-chip" data-upgrade-tab="tank">
+                  <span class="tuning-chip-top"><span>⛽ FUEL TANK</span><strong id="showcase-upg-tank">LV.0/3</strong></span>
+                  <span class="tuning-mini-pips" id="showcase-pips-tank"><i></i><i></i><i></i></span>
+                </div>
+                <div class="tuning-chip" data-upgrade-tab="suspension">
+                  <span class="tuning-chip-top"><span>🛞 SUSPENSION</span><strong id="showcase-upg-suspension">LV.0/3</strong></span>
+                  <span class="tuning-mini-pips" id="showcase-pips-suspension"><i></i><i></i><i></i></span>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -294,7 +310,15 @@
             <!-- Vehicles View (Selection Dock & Paint Studio) -->
             <div id="garage-vehicles-view" class="vehicle-list">
               <article class="vehicle-card" data-vehicle="climber">
-                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚗</span></div>
+                <div class="vehicle-preview-wrap thumb-climber">
+                  <svg class="vehicle-thumb-svg" viewBox="0 0 64 40" fill="none" aria-hidden="true">
+                    <rect x="8" y="16" width="48" height="12" rx="4" fill="#FF9100" stroke="#1E1A28" stroke-width="2"/>
+                    <path d="M16 16L22 7H40L46 16H16Z" fill="#FFB020" stroke="#1E1A28" stroke-width="2" stroke-linejoin="round"/>
+                    <path d="M23 9H38L42 15H19L23 9Z" fill="#38BDF8" opacity="0.85"/>
+                    <circle cx="19" cy="29" r="7" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="19" cy="29" r="3" fill="#CBD5E1"/>
+                    <circle cx="45" cy="29" r="7" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="45" cy="29" r="3" fill="#CBD5E1"/>
+                  </svg>
+                </div>
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Starter Car</h3>
@@ -311,7 +335,14 @@
               </article>
 
               <article class="vehicle-card" data-vehicle="hillclimber">
-                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🚗</span></div>
+                <div class="vehicle-preview-wrap thumb-hillclimber">
+                  <svg class="vehicle-thumb-svg" viewBox="0 0 64 40" fill="none" aria-hidden="true">
+                    <path d="M10 26V17L18 15L23 7H39L45 15L54 17V26H10Z" fill="#EF4444" stroke="#1E1A28" stroke-width="2" stroke-linejoin="round"/>
+                    <path d="M24 9H37L41 15H20L24 9Z" fill="#7DD3FC" opacity="0.9"/>
+                    <circle cx="19" cy="29" r="7" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="19" cy="29" r="3" fill="#FACC15"/>
+                    <circle cx="45" cy="29" r="7" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="45" cy="29" r="3" fill="#FACC15"/>
+                  </svg>
+                </div>
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Hill Climber</h3>
@@ -328,7 +359,16 @@
               </article>
 
               <article class="vehicle-card" data-vehicle="monster">
-                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🛻</span></div>
+                <div class="vehicle-preview-wrap thumb-monster">
+                  <svg class="vehicle-thumb-svg" viewBox="0 0 64 40" fill="none" aria-hidden="true">
+                    <rect x="10" y="10" width="44" height="11" rx="3" fill="#2563EB" stroke="#0F172A" stroke-width="2"/>
+                    <path d="M18 10L23 3H38L43 10H18Z" fill="#60A5FA" stroke="#0F172A" stroke-width="1.8"/>
+                    <line x1="19" y1="21" x2="19" y2="28" stroke="#94A3B8" stroke-width="3"/>
+                    <line x1="45" y1="21" x2="45" y2="28" stroke="#94A3B8" stroke-width="3"/>
+                    <circle cx="18" cy="29" r="9.5" fill="#0F172A" stroke="#334155" stroke-width="2"/><circle cx="18" cy="29" r="4" fill="#F59E0B"/>
+                    <circle cx="46" cy="29" r="9.5" fill="#0F172A" stroke="#334155" stroke-width="2"/><circle cx="46" cy="29" r="4" fill="#F59E0B"/>
+                  </svg>
+                </div>
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Monster Crusher</h3>
@@ -345,7 +385,14 @@
               </article>
 
               <article class="vehicle-card" data-vehicle="buggy">
-                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🏎️</span></div>
+                <div class="vehicle-preview-wrap thumb-buggy">
+                  <svg class="vehicle-thumb-svg" viewBox="0 0 64 40" fill="none" aria-hidden="true">
+                    <path d="M8 23L15 17H48L55 21L52 26H10L8 23Z" fill="#10B981" stroke="#064E3B" stroke-width="2"/>
+                    <path d="M18 17L25 9H39L47 17" stroke="#A7F3D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="18" cy="29" r="7.5" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="18" cy="29" r="3.2" fill="#34D399"/>
+                    <circle cx="46" cy="29" r="7.5" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="46" cy="29" r="3.2" fill="#34D399"/>
+                  </svg>
+                </div>
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Dune Buggy</h3>
@@ -362,7 +409,15 @@
               </article>
 
               <article class="vehicle-card" data-vehicle="moto">
-                <div class="vehicle-preview-wrap"><span class="vehicle-icon">🏍️</span></div>
+                <div class="vehicle-preview-wrap thumb-moto">
+                  <svg class="vehicle-thumb-svg" viewBox="0 0 64 40" fill="none" aria-hidden="true">
+                    <path d="M18 22L27 14H38L44 20L34 23H18Z" fill="#F43F5E" stroke="#881337" stroke-width="2" stroke-linejoin="round"/>
+                    <line x1="38" y1="12" x2="46" y2="28" stroke="#E2E8F0" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="25" y1="22" x2="17" y2="28" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="17" cy="29" r="7" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="17" cy="29" r="3" fill="#FDA4AF"/>
+                    <circle cx="47" cy="29" r="7" fill="#1E293B" stroke="#0F172A" stroke-width="2"/><circle cx="47" cy="29" r="3" fill="#FDA4AF"/>
+                  </svg>
+                </div>
                 <div class="vehicle-info">
                   <div class="vehicle-header">
                     <h3>Motocross Pro</h3>

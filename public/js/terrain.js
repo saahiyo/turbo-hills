@@ -190,11 +190,13 @@ class Terrain {
     const S = this.S;
     const chunkW = S * CFG.TERRAIN.POINTS_PER_CHUNK;
     const center = Math.floor(camX / chunkW);
-    const wanted = [];
-    for (let k = center - 4; k <= center + 5; k++) wanted.push(k);
-    for (const k of wanted) if (!this.chunks.has(k)) this.buildChunk(k);
+    if (this._lastCenterChunk === center && this.chunks.size === 10) return;
+    this._lastCenterChunk = center;
+    for (let k = center - 4; k <= center + 5; k++) {
+      if (!this.chunks.has(k)) this.buildChunk(k);
+    }
     for (const k of Array.from(this.chunks.keys())) {
-      if (!wanted.includes(k)) this.destroyChunk(k);
+      if (k < center - 4 || k > center + 5) this.destroyChunk(k);
     }
   }
 

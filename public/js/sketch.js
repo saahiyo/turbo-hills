@@ -658,7 +658,8 @@ function checkCollectibleCollisions() {
         if (b.plugin.trail.length > 6) b.plugin.trail.shift();
 
         if (b.plugin.baseY != null) b.plugin.baseY = py;
-        Matter.Body.setPosition(b, { x: px, y: py });
+        b.position.x = px;
+        b.position.y = py;
 
         // If curve completed or coin reached close proximity, collect immediately
         const distToCar = Math.hypot(px - carX, py - carY);
@@ -988,6 +989,7 @@ function triggerStunt(label, scorePts, coins, col = '#ffd600') {
 function updateNitro(sdt, state) {
   const N = CFG.NITRO || {};
   const max = N.MAX || 100;
+  const wasActive = nitro.active;
   const want = state === 'playing' && Game.state === 'playing' && input.boost && stats.fuel > 0 && nitro.meter > 0;
   nitro.active = !!want;
   if (want) {
@@ -1017,7 +1019,8 @@ function updateNitro(sdt, state) {
       const damp = N.PITCH_DAMPING != null ? N.PITCH_DAMPING : 0.06;
       car.chassis.angularVelocity *= Math.max(0, 1 - damp);
     }
-    if (!reducedMotion) shake = Math.max(shake, N.SHAKE || 3.4);
+    // Brief ignition punch only when boost starts (avoids continuous camera jitter/glitching)
+    if (!wasActive && !reducedMotion) shake = Math.max(shake, 1.8);
     car.boostGlow = 1;
   } else {
     const grounded = car ? car.hasGroundContact() : true;
@@ -1026,31 +1029,28 @@ function updateNitro(sdt, state) {
     car.boostGlow = Math.max(0, (car.boostGlow || 0) - sdt * 4);
   }
   nitro.glow += ((nitro.active ? 1 : 0) - nitro.glow) * Math.min(1, sdt * 8);
-  // exhaust flames + sparks while boosting
-  if (nitro.active && car && !reducedMotion && Math.random() < 0.9) {
-    const a = car.chassis.angle;
-    const w = car.spec.WIDTH || 104;
-    const bx = car.x - Math.cos(a) * (w * 0.55);
-    const by = car.y - Math.sin(a) * (w * 0.55) - 6;
-    spawnNitroFlame(bx, by, a);
-    // Twin side nozzles so the surge reads from a front-on camera angle too.
-    if (Math.random() < 0.55) {
-      spawnNitroFlame(
-        car.x - Math.cos(a) * (w * 0.46) - Math.sin(a) * 16,
-        car.y - Math.sin(a) * (w * 0.46) + Math.cos(a) * 16, a);
+  // Throttle nitro particle emission to 30Hz max so mobile catch-up sub-steps never flood the pool
+  nitro.fxTimer = (nitro.fxTimer || 0) + sdt;
+  if (nitro.fxTimer >= 0.033) {
+    nitro.fxTimer = 0;
+    if (nitro.active && car && !reducedMotion) {
+      const a = car.chassis.angle;
+      const w = car.spec.WIDTH || 104;
+      const bx = car.x - Math.cos(a) * (w * 0.55);
+      const by = car.y - Math.sin(a) * (w * 0.55) - 6;
+      spawnNitroFlame(bx, by, a);
     }
-  }
-  // Speed streaks trailing the car while the boost is lit.
-  if (nitro.glow > 0.25 && car && !reducedMotion && Math.random() < 0.7) {
-    const a = car.chassis.angle;
-    const back = a + Math.PI;
-    const w = (car.spec.WIDTH || 104) * (0.5 + Math.random() * 0.7);
-    const off = (Math.random() - 0.5) * (car.spec.HEIGHT || 24) * 1.6;
-    writeParticle('streak',
-      car.x + Math.cos(back) * w - Math.sin(a) * off,
-      car.y + Math.sin(back) * w + Math.cos(a) * off,
-      Math.cos(back) * (7 + Math.random() * 5), Math.sin(back) * (7 + Math.random() * 5),
-      0, 10 + Math.random() * 8, 14 + Math.random() * 16);
+    if (nitro.glow > 0.25 && car && !reducedMotion) {
+      const a = car.chassis.angle;
+      const back = a + Math.PI;
+      const w = (car.spec.WIDTH || 104) * (0.5 + Math.random() * 0.7);
+      const off = (Math.random() - 0.5) * (car.spec.HEIGHT || 24) * 1.6;
+      writeParticle('streak',
+        car.x + Math.cos(back) * w - Math.sin(a) * off,
+        car.y + Math.sin(back) * w + Math.cos(a) * off,
+        Math.cos(back) * (7 + Math.random() * 5), Math.sin(back) * (7 + Math.random() * 5),
+        0, 10 + Math.random() * 8, 14 + Math.random() * 16);
+    }
   }
   // stunt combo decay (landing opens a window; next air keeps the chain)
   if (combo.timer > 0) {
@@ -1064,15 +1064,15 @@ function updateNitro(sdt, state) {
 
 function spawnNitroFlame(x, y, angle) {
   const back = angle + Math.PI;
-  for (let i = 0; i < 2; i++) {
-    writeParticle('nitro', x, y,
-      Math.cos(back) * (3 + Math.random() * 4) + (Math.random() - 0.5) * 1.6,
-      Math.sin(back) * (3 + Math.random() * 4) - 1.2 - Math.random(),
-      -0.02, 22 + Math.random() * 10, 5 + Math.random() * 7);
+  writeParticle('nitro', x, y,
+    Math.cos(back) * (3 + Math.random() * 4) + (Math.random() - 0.5) * 1.6,
+    Math.sin(back) * (3 + Math.random() * 4) - 1.2 - Math.random(),
+    -0.02, 20 + Math.random() * 8, 5 + Math.random() * 6);
+  if (Math.random() < 0.6) {
+    writeParticle('spark', x, y,
+      Math.cos(back) * 2 + (Math.random() - 0.5) * 2,
+      Math.sin(back) * 2 - 1, 0.1, 16 + Math.random() * 8, 3 + Math.random() * 3);
   }
-  writeParticle('spark', x, y,
-    Math.cos(back) * 2 + (Math.random() - 0.5) * 2,
-    Math.sin(back) * 2 - 1, 0.1, 18 + Math.random() * 8, 3 + Math.random() * 3);
 }
 
 function sampleFuelRate() {
@@ -1753,16 +1753,15 @@ function drawStuntPopups(dt) {
 function nightFactorAt(x) {
   const biomes = (CFG.TERRAIN && CFG.TERRAIN.BIOMES) || [];
   const blend = (CFG.TERRAIN && CFG.TERRAIN.BIOME_BLEND) || 600;
-  const biomeNight = [0.0, 0.18, 0.30, 0.95, 0.85];
+  // Stages 1-3 (Green Hills, Red Canyon, Alpine Pass) are daytime (0.0);
+  // Stages 4-5 (Moon Valley, Volcanic Ridge) are night/dark stages.
+  const biomeNight = [0.0, 0.0, 0.0, 0.95, 0.85];
   let nf = biomeNight[0];
   for (let i = 1; i < biomes.length; i++) {
     const t = smoothstep(biomes[i].start - blend / 2, biomes[i].start + blend / 2, x);
-    nf = lerp(nf, biomeNight[i] != null ? biomeNight[i] : 0.5, t);
+    nf = lerp(nf, biomeNight[i] != null ? biomeNight[i] : 0.0, t);
   }
-  // Subtle distance-based day-to-dusk-to-night cycle every ~1400m
-  const distM = Math.max(0, x / ((CFG.WORLD && CFG.WORLD.PX_PER_M) || 60));
-  const cycle = Math.max(0, Math.sin((distM / 1400) * Math.PI * 2 - 1.1)) * 0.45;
-  return clamp(Math.max(nf, cycle), 0, 1);
+  return clamp(nf, 0, 1);
 }
 
 function drawSky() {
@@ -2740,24 +2739,22 @@ function drawCollectibles() {
     const bob = pl.flight ? 0 : Math.sin(t * 3.5 + pl.phase) * 5;
     const x = b.position.x, y = (pl.baseY != null ? pl.baseY : b.position.y) + bob;
 
-    // Luminous Bézier flight trail (HCR vacuum streak feel)
+    // Luminous Bézier flight trail (zero-shadowBlur batched polyline for mobile GPU smoothness)
     if (pl.flight && pl.trail && pl.trail.length > 1) {
-      push();
       const isGem = pl.type === 'gem';
-      drawingContext.save();
-      drawingContext.shadowBlur = isGem ? 12 : 10;
-      drawingContext.shadowColor = isGem ? '#00e5ff' : '#facc15';
-      noFill();
+      const ctx = drawingContext;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = isGem ? 3.5 : 2.8;
+      ctx.strokeStyle = isGem ? 'rgba(0, 229, 255, 0.65)' : 'rgba(250, 204, 21, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(pl.trail[0].x, pl.trail[0].y);
       for (let i = 1; i < pl.trail.length; i++) {
-        const pA = pl.trail[i - 1];
-        const pB = pl.trail[i];
-        const alphaRatio = i / pl.trail.length;
-        strokeWeight(alphaRatio * (isGem ? 4.5 : 3.5));
-        stroke(isGem ? `rgba(0, 229, 255, ${0.15 + alphaRatio * 0.7})` : `rgba(250, 204, 21, ${0.15 + alphaRatio * 0.7})`);
-        line(pA.x, pA.y, pB.x, pB.y);
+        ctx.lineTo(pl.trail[i].x, pl.trail[i].y);
       }
-      drawingContext.restore();
-      pop();
+      ctx.stroke();
+      ctx.restore();
     }
 
     if (pl.type === 'gem') {
@@ -3257,23 +3254,25 @@ function drawSpeedLines(state, dt) {
   if (boostFx < 0.02) return;
   const ctx = drawingContext;
   const cx = width * 0.5, cy = height * 0.5;
-  const inner = Math.min(width, height) * 0.42;
+  const inner = Math.min(width, height) * 0.44;
   const outer = Math.hypot(cx, cy);
+  const count = isSmallTouchViewport() ? 12 : 18;
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = `rgba(255,236,170,${(0.34 * boostFx).toFixed(3)})`;
-  const t = millis() * 0.004;
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + hash1(i * 5.1) * 0.2;
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = `rgba(255,236,170,${(0.32 * boostFx).toFixed(3)})`;
+  ctx.beginPath();
+  const t = effectTime * 4.0;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + hash1(i * 5.1) * 0.2;
     const ph = (t * (0.8 + hash1(i * 3.3)) + hash1(i * 9.7)) % 1;
     const r0 = inner + (outer - inner) * ph * 0.7;
-    const r1 = r0 + (outer - inner) * (0.18 + 0.2 * hash1(i * 1.9));
-    ctx.lineWidth = 1 + hash1(i * 7.7) * 2.2;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    ctx.stroke();
+    const r1 = r0 + (outer - inner) * (0.18 + 0.18 * hash1(i * 1.9));
+    const cosA = Math.cos(a), sinA = Math.sin(a);
+    ctx.moveTo(cx + cosA * r0, cy + sinA * r0);
+    ctx.lineTo(cx + cosA * r1, cy + sinA * r1);
   }
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -3457,10 +3456,9 @@ function drawBoostFlames(alpha = 1) {
   if (!car || glow <= 0.02) return;
   const spec = car.spec || CFG.CAR;
   const pose = interpolatedBodyPose(car.chassis, alpha);
-  const cos = Math.cos(pose.angle), sin = Math.sin(pose.angle);
   const w = spec.WIDTH || 104;
   const h = spec.HEIGHT || 24;
-  const flicker = reducedMotion ? 0.92 : (0.82 + 0.18 * Math.sin(effectTime * 46) + Math.random() * 0.08);
+  const flicker = reducedMotion ? 0.92 : (0.85 + 0.15 * Math.sin(effectTime * 42));
   const reach = (44 + w * 0.46) * glow * flicker;
 
   const ctx = drawingContext;
@@ -3472,44 +3470,39 @@ function drawBoostFlames(alpha = 1) {
     const oy = (i === 0 ? 5 : -h * 0.30);
     const len = reach * (i === 0 ? 1 : 0.74);
     const spread = h * 0.55;
-    const g = ctx.createLinearGradient(ox, oy, ox - len, oy);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.18, 'rgba(170,248,255,0.85)');
-    g.addColorStop(0.55, 'rgba(0,200,255,0.42)');
-    g.addColorStop(1, 'rgba(0,110,255,0)');
-    ctx.fillStyle = g;
+    // Outer electric-cyan plume (zero gradient allocation for mobile GPU speed)
+    ctx.fillStyle = `rgba(0, 200, 255, ${(0.38 * glow).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(ox, oy - spread * 0.32);
-    ctx.quadraticCurveTo(ox - len * 0.55, oy - spread * 0.50, ox - len, oy);
-    ctx.quadraticCurveTo(ox - len * 0.55, oy + spread * 0.50, ox, oy + spread * 0.32);
+    ctx.moveTo(ox, oy - spread * 0.36);
+    ctx.quadraticCurveTo(ox - len * 0.55, oy - spread * 0.54, ox - len, oy);
+    ctx.quadraticCurveTo(ox - len * 0.55, oy + spread * 0.54, ox, oy + spread * 0.36);
     ctx.closePath();
     ctx.fill();
-    // White-hot inner core so the plume has a readable centre at speed.
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    // Mid bright cyan jet
+    ctx.fillStyle = `rgba(140, 244, 255, ${(0.72 * glow).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(ox, oy - spread * 0.16);
-    ctx.quadraticCurveTo(ox - len * 0.32, oy, ox - len * 0.55, oy);
-    ctx.quadraticCurveTo(ox - len * 0.32, oy, ox, oy + spread * 0.16);
+    ctx.moveTo(ox, oy - spread * 0.24);
+    ctx.quadraticCurveTo(ox - len * 0.44, oy - spread * 0.28, ox - len * 0.76, oy);
+    ctx.quadraticCurveTo(ox - len * 0.44, oy + spread * 0.28, ox, oy + spread * 0.24);
+    ctx.closePath();
+    ctx.fill();
+    // White-hot inner core
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.90 * glow).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy - spread * 0.14);
+    ctx.quadraticCurveTo(ox - len * 0.28, oy, ox - len * 0.48, oy);
+    ctx.quadraticCurveTo(ox - len * 0.28, oy, ox, oy + spread * 0.14);
     ctx.closePath();
     ctx.fill();
   }
-  // Body-wide cyan bloom while boosting.
-  ctx.globalCompositeOperation = 'lighter';
-  const bloom = ctx.createRadialGradient(0, 0, 4, 0, 0, w * 0.9);
-  bloom.addColorStop(0, 'rgba(0,229,255,0.30)');
-  bloom.addColorStop(1, 'rgba(0,229,255,0)');
-  ctx.fillStyle = bloom;
-  ctx.beginPath();
-  ctx.arc(0, 0, w * 0.9, 0, TWO_PI);
-  ctx.fill();
   ctx.restore();
 }
 
 function drawHeadlights(alpha = 1) {
   if (!car || !car.chassis) return;
   const nf = nightFactorAt(car.x);
-  if (nf < 0.12) return;
-  const intensity = clamp((nf - 0.12) / 0.55, 0, 1);
+  if (nf < 0.45) return;
+  const intensity = clamp((nf - 0.45) / 0.45, 0, 1);
   const spec = car.spec || CFG.CAR;
   const pose = interpolatedBodyPose(car.chassis, alpha);
   const w = spec.WIDTH || 104;

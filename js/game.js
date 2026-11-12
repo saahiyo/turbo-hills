@@ -290,20 +290,39 @@ class SoundFX {
       const baseCutoff = isTruck ? 650 : (isMoto ? 1500 : (isBuggy ? 1200 : 950));
       const cutoff = baseCutoff + clamp(absSpeed, 0, 90) * (isTruck ? 20 : (isMoto ? 35 : 28)) + (thr ? (isTruck ? 400 : (isMoto ? 800 : 600)) : 0);
 
-      this.engineGain.gain.setTargetAtTime(targetGain, t, 0.06);
-      sampleEngine.playbackRate.setTargetAtTime(rate, t, 0.05);
-      this.engineFilter.frequency.setTargetAtTime(cutoff, t, 0.07);
+      if (this._lastEngineGain == null || Math.abs(targetGain - this._lastEngineGain) > 0.005) {
+        this._lastEngineGain = targetGain;
+        this.engineGain.gain.setTargetAtTime(targetGain, t, 0.06);
+      }
+      if (this._lastEngineRate == null || Math.abs(rate - this._lastEngineRate) > 0.012) {
+        this._lastEngineRate = rate;
+        sampleEngine.playbackRate.setTargetAtTime(rate, t, 0.05);
+      }
+      if (this._lastEngineCutoff == null || Math.abs(cutoff - this._lastEngineCutoff) > 12) {
+        this._lastEngineCutoff = cutoff;
+        this.engineFilter.frequency.setTargetAtTime(cutoff, t, 0.07);
+      }
 
-      if (this.engine && this.engine.gain) this.engine.gain.gain.setTargetAtTime(0, t, 0.05);
+      if (this.engine && this.engine.gain && this._lastSynthZero !== true) {
+        this._lastSynthZero = true;
+        this.engine.gain.gain.setTargetAtTime(0, t, 0.05);
+      }
       return;
     }
 
     if (!this.engine || !this.engine.gain) return;
+    this._lastSynthZero = false;
     const g = this.muted ? 0 : (thr ? 0.075 : 0.03);
     const f = 52 + clamp(s, 0, 80) * 2.4 + (thr ? 26 : 0) + (boosting ? 30 : 0);
-    this.engine.gain.gain.setTargetAtTime(g, t, 0.08);
-    this.engine.osc.frequency.setTargetAtTime(f, t, 0.06);
-    this.engine.lp.frequency.setTargetAtTime(500 + s * 18, t, 0.1);
+    if (this._lastSynthG == null || Math.abs(g - this._lastSynthG) > 0.004) {
+      this._lastSynthG = g;
+      this.engine.gain.gain.setTargetAtTime(g, t, 0.08);
+    }
+    if (this._lastSynthF == null || Math.abs(f - this._lastSynthF) > 1.5) {
+      this._lastSynthF = f;
+      this.engine.osc.frequency.setTargetAtTime(f, t, 0.06);
+      this.engine.lp.frequency.setTargetAtTime(500 + s * 18, t, 0.1);
+    }
   }
 
   silenceEngine() {
@@ -912,6 +931,12 @@ const Game = {
     const nextIdx = (idx + dir + list.length) % list.length;
     this.inspectedVehicle = list[nextIdx];
     this.renderGarage();
+    try {
+      const card = document.querySelector(`.vehicle-card[data-vehicle="${this.inspectedVehicle}"]`);
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } catch (e) {}
     Game.sound.click();
   },
 
@@ -976,6 +1001,12 @@ const Game = {
     // Garage tabs
     $('tab-vehicles').addEventListener('click', () => this.tap(() => this.switchGarageTab('vehicles')));
     $('tab-upgrades').addEventListener('click', () => this.tap(() => this.switchGarageTab('upgrades')));
+    const tuningStrip = $('showcase-tuning-strip');
+    if (tuningStrip && typeof tuningStrip.querySelectorAll === 'function') {
+      tuningStrip.querySelectorAll('.tuning-chip').forEach((chip) => {
+        chip.addEventListener('click', () => this.tap(() => this.switchGarageTab('upgrades')));
+      });
+    }
 
     // Vehicle action buttons & card inspection
     for (const v of this.vehicleIds()) {
@@ -1283,11 +1314,27 @@ const Game = {
     const aglFill = document.getElementById('showcase-agl-fill');
     const aglVal = document.getElementById('showcase-agl-val');
     if (spdFill && spdFill.style) spdFill.style.width = finalSpd + '%';
-    if (spdVal) spdVal.textContent = finalSpd;
+    if (spdVal) spdVal.textContent = engBoost > 0 ? `${finalSpd} (+${engBoost})` : String(finalSpd);
     if (pwrFill && pwrFill.style) pwrFill.style.width = finalPwr + '%';
-    if (pwrVal) pwrVal.textContent = finalPwr;
+    if (pwrVal) pwrVal.textContent = engBoost > 0 ? `${finalPwr} (+${engBoost})` : String(finalPwr);
     if (aglFill && aglFill.style) aglFill.style.width = finalAgl + '%';
-    if (aglVal) aglVal.textContent = finalAgl;
+    if (aglVal) aglVal.textContent = suspBoost > 0 ? `${finalAgl} (+${suspBoost})` : String(finalAgl);
+
+    // Live Workshop Tuning Summary Strip on Left Showcase Panel
+    const tuningKeys = [
+      ['engine', 'showcase-upg-engine', 'showcase-pips-engine'],
+      ['tank', 'showcase-upg-tank', 'showcase-pips-tank'],
+      ['suspension', 'showcase-upg-suspension', 'showcase-pips-suspension'],
+    ];
+    for (const [k, labelId, pipsId] of tuningKeys) {
+      const lvl = (this.upgrades && this.upgrades[k]) || 0;
+      const lbl = document.getElementById(labelId);
+      if (lbl) lbl.textContent = lvl >= 3 ? 'MAX ★' : `LV.${lvl}/3`;
+      const pips = document.getElementById(pipsId);
+      if (pips && pips.children) {
+        Array.from(pips.children).forEach((pip, idx) => pip.classList.toggle('on', idx < lvl));
+      }
+    }
 
     // Render vehicle cards
     const vehicles = CFG.VEHICLES || [CFG.CAR];
@@ -1302,6 +1349,21 @@ const Game = {
       if (card) {
         card.classList.toggle('active-vehicle', isSelected);
         card.classList.toggle('inspected-vehicle', isInspected);
+        if (typeof card.querySelector === 'function') {
+          const badge = card.querySelector('.vehicle-cost-badge');
+          if (badge) {
+            if (isSelected) {
+              badge.textContent = 'EQUIPPED ★';
+              badge.className = 'vehicle-cost-badge free equipped-badge';
+            } else if (isUnlocked) {
+              badge.textContent = v.cost === 0 ? 'FREE · OWNED' : 'OWNED ✓';
+              badge.className = 'vehicle-cost-badge owned-badge';
+            } else {
+              badge.textContent = `🔒 ${v.cost} COINS`;
+              badge.className = 'vehicle-cost-badge';
+            }
+          }
+        }
         if (v.stats && typeof card.querySelectorAll === 'function') {
           const rows = card.querySelectorAll('.stat-bar-row');
           const vals = [v.stats.speed, v.stats.climb, v.stats.balance];
@@ -1534,10 +1596,9 @@ const Game = {
   popChip(selector) {
     try {
       const chip = document.querySelector(selector);
-      if (!chip) return;
-      chip.classList.remove('pop');
-      void chip.offsetWidth; // restart animation
+      if (!chip || chip.classList.contains('pop')) return;
       chip.classList.add('pop');
+      setTimeout(() => chip.classList.remove('pop'), 220);
     } catch (e) {}
   },
 
@@ -1545,32 +1606,45 @@ const Game = {
     const dist = Math.max(0, Math.floor(d.distance));
     const lastDist = this.hudCache['hud-distance'] || 0;
     if (dist > 0 && Math.floor(dist / 100) > Math.floor(lastDist / 100)) this.popChip('.distance-chip');
+    const distChanged = this.hudCache['hud-distance'] !== dist;
     this.setText('hud-distance', dist);
-    if (this.hudCache['hud-coins'] !== d.coins) this.popChip('.hud-group .hud-chip:nth-child(2)');
+    const coinsChanged = this.hudCache['hud-coins'] !== d.coins;
+    if (coinsChanged) this.popChip('.hud-group .hud-chip:nth-child(2)');
     this.setText('hud-coins', d.coins);
     if (d.gems != null) this.setText('hud-gems', d.gems);
-    if (this.hudCache['hud-score'] !== d.score) this.popChip('.hud-chip.score');
+    const scoreChanged = this.hudCache['hud-score'] !== d.score;
+    if (scoreChanged) this.popChip('.hud-chip.score');
     this.setText('hud-score', d.score);
     if (d.biome) this.setText('hud-biome', d.biome);
     this.setText('hud-speed', Math.max(0, Math.round(d.speed)));
-    const distanceEl = document.getElementById('hud-distance');
-    const coinsEl = document.getElementById('hud-coins');
-    const scoreEl = document.getElementById('hud-score');
-    if (distanceEl) distanceEl.parentElement.setAttribute('aria-label', `${dist} metres`);
-    if (coinsEl) coinsEl.parentElement.setAttribute('aria-label', `${d.coins} coins`);
-    if (scoreEl) scoreEl.parentElement.setAttribute('aria-label', `${d.score} points`);
-    const fill = document.getElementById('fuel-fill');
-    const pct = clamp(d.fuelPercent == null ? d.fuel : d.fuelPercent, 0, 100);
-    const lowPct = CFG.FUEL.LOW_FRACTION * 100;
-    this.setText('fuel-value', Math.round(pct) + '%');
-    if (fill) {
-      fill.style.width = pct + '%';
-      fill.classList.toggle('low', pct < lowPct);
+    if (distChanged) {
+      const distanceEl = document.getElementById('hud-distance');
+      if (distanceEl && distanceEl.parentElement) distanceEl.parentElement.setAttribute('aria-label', `${dist} metres`);
     }
-    const fuelBar = document.querySelector('.fuel-bar');
-    if (fuelBar) fuelBar.setAttribute('aria-valuenow', String(Math.round(pct)));
-    const wrap = document.querySelector('.fuel-wrap');
-    if (wrap) wrap.classList.toggle('danger', pct < lowPct);
+    if (coinsChanged) {
+      const coinsEl = document.getElementById('hud-coins');
+      if (coinsEl && coinsEl.parentElement) coinsEl.parentElement.setAttribute('aria-label', `${d.coins} coins`);
+    }
+    if (scoreChanged) {
+      const scoreEl = document.getElementById('hud-score');
+      if (scoreEl && scoreEl.parentElement) scoreEl.parentElement.setAttribute('aria-label', `${d.score} points`);
+    }
+    const pct = clamp(d.fuelPercent == null ? d.fuel : d.fuelPercent, 0, 100);
+    const pctRound = Math.round(pct);
+    const lowPct = CFG.FUEL.LOW_FRACTION * 100;
+    if (this.hudCache['_fuelPct'] !== pctRound) {
+      this.hudCache['_fuelPct'] = pctRound;
+      this.setText('fuel-value', pctRound + '%');
+      const fill = document.getElementById('fuel-fill');
+      if (fill) {
+        fill.style.width = pctRound + '%';
+        fill.classList.toggle('low', pct < lowPct);
+      }
+      const fuelBar = document.querySelector('.fuel-bar');
+      if (fuelBar) fuelBar.setAttribute('aria-valuenow', String(pctRound));
+      const wrap = document.querySelector('.fuel-wrap');
+      if (wrap) wrap.classList.toggle('danger', pct < lowPct);
+    }
     const rate = typeof d.fuelRate === 'number' && isFinite(d.fuelRate) ? d.fuelRate : null;
     if (rate == null) {
       this.setText('fuel-drain', '-- /s');
@@ -1598,57 +1672,74 @@ const Game = {
     const nitroFill = document.getElementById('nitro-fill');
     if (nitroFill && typeof window !== 'undefined' && window.Cargame && typeof window.Cargame.getNitro === 'function') {
       const nz = window.Cargame.getNitro();
-      nitroFill.style.width = nz.meter + '%';
-      const nv = document.getElementById('nitro-value');
-      if (nv) nv.textContent = Math.round(nz.meter);
-      const nvBar = document.getElementById('nitro-bar-text');
-      if (nvBar) nvBar.textContent = Math.round(nz.meter) + '%';
-      const nw = document.querySelector('.nitro-wrap');
-      if (nw) { nw.classList.toggle('depleted', nz.meter < 8); nw.classList.toggle('full', nz.meter >= 99.5); }
-      const nb = document.querySelector('.nitro-bar');
-      if (nb) nb.setAttribute('aria-valuenow', String(Math.round(nz.meter)));
+      const nzRound = Math.round(nz.meter);
+      if (this.hudCache['_nitroPct'] !== nzRound) {
+        this.hudCache['_nitroPct'] = nzRound;
+        nitroFill.style.width = nzRound + '%';
+        const nv = document.getElementById('nitro-value');
+        if (nv) nv.textContent = nzRound;
+        const nvBar = document.getElementById('nitro-bar-text');
+        if (nvBar) nvBar.textContent = nzRound + '%';
+        const nw = document.querySelector('.nitro-wrap');
+        if (nw) { nw.classList.toggle('depleted', nz.meter < 8); nw.classList.toggle('full', nz.meter >= 99.5); }
+        const nb = document.querySelector('.nitro-bar');
+        if (nb) nb.setAttribute('aria-valuenow', String(nzRound));
+      }
       const N = CFG.NITRO || {};
       const hint = `coins +${N.COIN_REFILL || 0} · stunts +${N.STUNT_REFILL || 0}xcombo · burns ${N.DRAIN || 0}/s`;
       this.setText('nitro-hint', hint);
-      const nitroWrap = document.querySelector('.nitro-wrap');
-      if (nitroWrap) nitroWrap.title = `Nitro: hold SPACE/SHIFT to boost. Coins and stunts refill it; it drains ${N.DRAIN || 0}/s while boosting and regens slowly when not used.`;
-      const oc = document.getElementById('over-combo');
-      if (oc) oc.textContent = 'x' + (nz.best || 1).toFixed(1);
+      const bestText = 'x' + (nz.best || 1).toFixed(1);
+      if (this.hudCache['_overCombo'] !== bestText) {
+        this.hudCache['_overCombo'] = bestText;
+        const oc = document.getElementById('over-combo');
+        if (oc) oc.textContent = bestText;
+      }
     }
-    const speedFill = document.getElementById('speed-fill');
-    const speedPct = clamp(d.speed / Math.max(1, d.topSpeed || 80) * 100, 0, 100);
-    if (speedFill) speedFill.style.width = speedPct + '%';
-    const speedBar = document.querySelector('.speed-track');
-    if (speedBar) speedBar.setAttribute('aria-valuenow', String(Math.round(speedPct)));
+    const speedPct = Math.round(clamp(d.speed / Math.max(1, d.topSpeed || 80) * 100, 0, 100));
+    if (this.hudCache['_speedPct'] !== speedPct) {
+      this.hudCache['_speedPct'] = speedPct;
+      const speedFill = document.getElementById('speed-fill');
+      if (speedFill) speedFill.style.width = speedPct + '%';
+      const speedBar = document.querySelector('.speed-track');
+      if (speedBar) speedBar.setAttribute('aria-valuenow', String(speedPct));
+    }
 
     // Cockpit analog gauge needles (Hill Climb Racing cluster)
     const speedRatio = clamp((d.speed || 0) / Math.max(1, d.topSpeed || 80), 0, 1.2);
-    const speedNeedle = document.getElementById('speed-needle');
-    if (speedNeedle && speedNeedle.style) {
-      const speedDeg = -125 + clamp(speedRatio, 0, 1) * 250;
-      speedNeedle.style.transform = `rotate(${speedDeg.toFixed(1)}deg)`;
+    const speedDeg = Math.round(-125 + clamp(speedRatio, 0, 1) * 250);
+    if (this.hudCache['_speedDeg'] !== speedDeg) {
+      this.hudCache['_speedDeg'] = speedDeg;
+      const speedNeedle = document.getElementById('speed-needle');
+      if (speedNeedle && speedNeedle.style) {
+        speedNeedle.style.transform = `rotate(${speedDeg}deg)`;
+      }
     }
     const rawRpm = clamp(0.12 + (d.throttle || 0) * 0.52 + speedRatio * 0.30 + (d.boosting ? 0.25 : 0), 0.08, 1.0);
-    const rpmNeedle = document.getElementById('rpm-needle');
-    if (rpmNeedle && rpmNeedle.style) {
-      const rpmDeg = -125 + rawRpm * 250;
-      rpmNeedle.style.transform = `rotate(${rpmDeg.toFixed(1)}deg)`;
+    const rpmDeg = Math.round(-125 + rawRpm * 250);
+    if (this.hudCache['_rpmDeg'] !== rpmDeg) {
+      this.hudCache['_rpmDeg'] = rpmDeg;
+      const rpmNeedle = document.getElementById('rpm-needle');
+      if (rpmNeedle && rpmNeedle.style) {
+        rpmNeedle.style.transform = `rotate(${rpmDeg}deg)`;
+      }
     }
 
     this.setText('pause-distance', dist);
     this.setText('pause-score', d.score);
-    this.setText('pause-fuel', Math.round(pct) + '%');
+    this.setText('pause-fuel', pctRound + '%');
   },
 
   toast(msg) {
     const t = document.getElementById('toast');
+    if (!t) return;
     t.textContent = msg;
     t.classList.remove('hidden');
-    t.classList.remove('pop');
-    void t.offsetWidth; // restart animation
     t.classList.add('pop');
     clearTimeout(this._toastT);
-    this._toastT = setTimeout(() => t.classList.add('hidden'), 1100);
+    this._toastT = setTimeout(() => {
+      t.classList.remove('pop');
+      t.classList.add('hidden');
+    }, 1100);
   },
 
   showStageBanner(biome) {
