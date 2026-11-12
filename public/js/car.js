@@ -12,12 +12,15 @@ class Car {
     this.spec = { ...CFG.CAR, ...spec, SUSPENSION: { ...CFG.CAR.SUSPENSION, ...((spec && spec.SUSPENSION) || {}) } };
     const c = this.spec;
     const group = -1;
+    // Air drag for every body of the rig. Low drag lets TOP_SPEED (not drag) cap
+    // flat-ground speed, so engine power can stay below the vehicle's weight.
+    const airDrag = c.AIR_DRAG != null ? c.AIR_DRAG : 0.012;
     const base = M.Bodies.rectangle(x, y, c.WIDTH, c.HEIGHT, {
       chamfer: { radius: 8 },
       density: c.CHASSIS_DENSITY || 0.0017,
       friction: 0.4,
       frictionStatic: 0.7,
-      frictionAir: 0.012,
+      frictionAir: airDrag,
       restitution: c.CHASSIS_RESTITUTION != null ? c.CHASSIS_RESTITUTION : 0.02,
       collisionFilter: { group },
       label: 'chassis',
@@ -40,7 +43,7 @@ class Car {
         density: 0.0001,
         friction: 0.4,
         frictionStatic: 0.7,
-        frictionAir: 0.012,
+        frictionAir: airDrag,
         restitution: c.CHASSIS_RESTITUTION != null ? c.CHASSIS_RESTITUTION : 0.02,
         collisionFilter: { group },
         label: 'cabin',
@@ -49,6 +52,8 @@ class Car {
 
     this.chassis = M.Body.create({
       parts: [base, cabin],
+      // Compound bodies use the parent's drag; 0.01 is Matter's default.
+      frictionAir: c.AIR_DRAG != null ? airDrag : 0.01,
       collisionFilter: { group },
       label: 'chassis',
     });
@@ -58,7 +63,7 @@ class Car {
       density: c.WHEEL_DENSITY || 0.0024,
       friction: c.TIRE_FRICTION,
       frictionStatic: c.TIRE_STATIC_FRICTION,
-      frictionAir: 0.012,
+      frictionAir: airDrag,
       restitution: c.TIRE_RESTITUTION != null ? c.TIRE_RESTITUTION : 0.015,
       collisionFilter: { group },
       label: 'wheel',
