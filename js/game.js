@@ -97,55 +97,34 @@ class SoundFX {
     } catch (e) {}
   }
 
+  // Names that refer to the same sound. The first name in each group is the
+  // preferred source: it always wins; any other member only fills empty slots.
+  // audio-data.js embeds one copy per group; every alias resolves from it.
+  static get AUDIO_ALIASES() {
+    return [
+      ['refuel', 'fuel'],
+      ['bone_crack', 'crash'],
+      ['crash01', 'thump'],
+      ['wrench', 'upgrade'],
+      ['engine_automobile', 'engine_car'],
+      ['engine_monster', 'engine_truck'],
+      ['engine_buggy', 'engine_rallycar'],
+      ['engine_moto', 'engine_fastbike_low'],
+      ['8bit_sfx_fuelwarning', 'fuelwarning'],
+      ['tire_squeal']
+    ];
+  }
+
   _storeBuffer(key, decoded) {
     if (!decoded) return;
-    this.buffers[key] = decoded;
-    const altKey = key.includes('-') ? key.replace(/-/g, '_') : key.replace(/_/g, '-');
-    this.buffers[altKey] = decoded;
-    const norm = key.replace(/-/g, '_');
-    if (norm === 'refuel' || (norm === 'fuel' && !this.buffers['fuel'])) {
-      this.buffers['fuel'] = decoded;
-      this.buffers['refuel'] = decoded;
-    }
-    if (norm === 'bone_crack' || (norm === 'crash' && !this.buffers['crash'])) {
-      this.buffers['crash'] = decoded;
-      this.buffers['bone_crack'] = decoded;
-      this.buffers['bone-crack'] = decoded;
-    }
-    if (norm === 'wrench' || (norm === 'upgrade' && !this.buffers['upgrade'])) {
-      this.buffers['upgrade'] = decoded;
-      this.buffers['wrench'] = decoded;
-    }
-    if (norm === 'engine_automobile' || (norm === 'engine_car' && !this.buffers['engine_car'])) {
-      this.buffers['engine_car'] = decoded;
-      this.buffers['engine-automobile'] = decoded;
-      this.buffers['engine_automobile'] = decoded;
-    }
-    if (norm === 'engine_monster' || (norm === 'engine_truck' && !this.buffers['engine_truck'])) {
-      this.buffers['engine_truck'] = decoded;
-      this.buffers['engine-monster'] = decoded;
-      this.buffers['engine_monster'] = decoded;
-    }
-    if (norm === 'engine_buggy' || norm === 'engine_rallycar') {
-      this.buffers['engine_buggy'] = decoded;
-      this.buffers['engine-buggy'] = decoded;
-      this.buffers['engine-rallycar'] = decoded;
-      this.buffers['engine_rallycar'] = decoded;
-    }
-    if (norm === 'engine_moto' || norm === 'engine_fastbike_low') {
-      this.buffers['engine_moto'] = decoded;
-      this.buffers['engine-moto'] = decoded;
-      this.buffers['engine-fastbike-low'] = decoded;
-      this.buffers['engine_fastbike_low'] = decoded;
-    }
-    if (norm === '8bit_sfx_fuelwarning' || (norm === 'fuelwarning' && !this.buffers['fuelwarning'])) {
-      this.buffers['fuelwarning'] = decoded;
-      this.buffers['8bit-sfx-fuelwarning'] = decoded;
-      this.buffers['8bit_sfx_fuelwarning'] = decoded;
-    }
-    if (norm === 'tire_squeal') {
-      this.buffers['tire_squeal'] = decoded;
-      this.buffers['tire-squeal'] = decoded;
+    const norm = (k) => k.replace(/-/g, '_');
+    const k = norm(key);
+    const group = SoundFX.AUDIO_ALIASES.find((g) => g.includes(k));
+    const preferred = !group || group[0] === k;
+    for (const name of group || [k]) {
+      for (const variant of [name, name.replace(/_/g, '-')]) {
+        if (preferred || !this.buffers[variant]) this.buffers[variant] = decoded;
+      }
     }
   }
 
