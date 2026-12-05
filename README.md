@@ -2,25 +2,33 @@
 
 > A physics-driven side-view hill-climb arcade racer built with **HTML5 Canvas, vanilla JavaScript, p5.js, and Matter.js**. No build step required.
 
+[![Play Online](https://img.shields.io/badge/Play_Online-turbo--hills.pages.dev-0ea5e9?style=for-the-badge)](https://turbo-hills.pages.dev)
+[![GitHub stars](https://img.shields.io/github/stars/saahiyo/turbo-hills?style=for-the-badge)](https://github.com/saahiyo/turbo-hills/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+
 ![Turbo Hills Gameplay Preview](assets/preview-gameplay.png)
 
 <p align="center">
   <img src="assets/preview-garage.png" alt="Garage Showroom Preview" width="100%">
 </p>
 
-## Run it
+## Play
 
-Any static server works (CDN scripts require network access):
+- **Web (live):** [turbo-hills.pages.dev](https://turbo-hills.pages.dev)
+- **Local:** any static server (CDN scripts need network access)
 
 ```bash
 # option A — Python
 python -m http.server 8000
 
 # option B — Node
-npx serve .
+npm start
+# or: npx serve .
 ```
 
-Then open <http://localhost:8000>. (Opening `index.html` directly also works in most browsers.)
+Then open <http://localhost:8000>. Opening `index.html` directly also works in most browsers.
+
+Android APK install steps are on the [live landing page](https://turbo-hills.pages.dev).
 
 ## Controls
 
@@ -40,35 +48,33 @@ Phone-sized touch layouts get on-screen buttons automatically; larger screens us
 
 - Drive right over procedurally generated, endlessly scrolling terrain
 - Terrain starts gently and grows rougher over distance, passing through green hills, red canyon, and alpine biomes
-- Collect 🪙 coins (+10 score each) and ⛽ fuel cans
-- Fuel burns fast under throttle: a full tank is ~25s of pedal, and the cans you drive over between two of them give back slightly less than you burned — so a flat-out run ends dry around 1–2km unless you feather the throttle or upgrade the tank
-- Fuel cans get scarcer the further you get (every 4th terrain chunk early, every 5th past 3km), so long runs need throttle discipline
-- If the driver's head touches the ground → **WRECKED!**; coast to a stop on an empty tank → **OUT OF FUEL!**
+- Collect coins (+10 score each) and fuel cans
+- Fuel burns fast under throttle: a full tank is ~25s of pedal, and cans restore slightly less than you burned reaching them — flat-out runs dry around 1–2km unless you feather the throttle or upgrade the tank
+- Fuel cans get scarcer the further you get (every 4th terrain chunk early, every 5th past 3km)
+- Driver head hits the ground → **WRECKED!**; empty tank coasts to a stop → **OUT OF FUEL!**
 - Score = 10 points per coin plus one point per metre; best score is saved in `localStorage`
-- Coins persist in your wallet; spend them in the garage to unlock new vehicles and upgrade engine, fuel tank, and suspension
+- Coins persist in your wallet; spend them in the garage to unlock vehicles and upgrade engine, fuel tank, and suspension
 
 ## Vehicles & Custom Paint Jobs
 
-- 🚗 **Starter Car (Default - Free)**: The original orange car with balanced, all-round handling.
-- 🚗 **Hill Climber (400 🪙)**: Compact classic car with quick pickup, planted tires, and steady landings.
-- 🛻 **Monster Crusher (250 🪙)**: Giant 30px bouncy tires, massive hill climb torque, and long-travel suspension. Includes **9 selectable pixel-art paint skins** (Blaze Orange, Crimson Fury, Lightning Blue, Venom Green, Golden Tiger, Shadow Stealth, Arctic Phantom, Purple Nitro, and Cyber Cyan)!
-- 🏎️ **Dune Buggy (500 🪙)**: Lightweight speed racer with high air agility and downforce spoiler.
-- 🏍️ **Motocross Pro (750 🪙)**: Ultra-agile 2-wheeler designed for insane air flips and stunts.
+- **Starter Car (Default - Free)**: Original orange car with balanced, all-round handling
+- **Hill Climber (400 coins)**: Compact classic with quick pickup, planted tires, and steady landings
+- **Monster Crusher (250 coins)**: Giant 30px bouncy tires, hill-climb torque, long-travel suspension, and **9 pixel-art paint skins**
+- **Dune Buggy (500 coins)**: Lightweight speed racer with high air agility and downforce spoiler
+- **Motocross Pro (750 coins)**: Ultra-agile two-wheeler for air flips and stunts
 
 ## Project layout
 
 ```
-index.html          page shell, HUD & menus, CDN imports
-css/style.css       2D arcade HUD, telemetry plates, overlays, touch controls
-js/config.js        tuning constants, math utils, event bus
-js/terrain.js       seeded infinite terrain + coin/fuel spawner
-js/car.js           chassis, wheels, suspension, crash detection
-js/game.js          state machine, HUD, WebAudio sounds
-js/sketch.js        p5 loop, camera, parallax rendering, particles
-assets/             car & terrain sprites, sound effects, preview screenshots
-test/sim-test.js    physics + DOM-id validation (npm test)
-test/drive-test.js  multi-seed full-throttle driving validation
-test/browser-test.js headless browser logic & audio validation
+index.html          game shell, HUD & menus, CDN imports
+landing.html        marketing / APK download page
+css/style.css       arcade HUD, overlays, touch controls
+js/                 config, terrain, car, game loop, rendering
+assets/             sprites, audio, preview screenshots
+public/             Cloudflare Pages sync output
+android/            Capacitor Android wrapper
+test/               headless physics + browser validation
+worker.js           Cloudflare Worker entry
 ```
 
 ## Tests
@@ -78,13 +84,23 @@ npm install
 npm test
 ```
 
-Simulates the game headlessly in Matter.js:
+Headless Matter.js checks cover:
 
-- terrain purity, flat spawn, chunk rebuild continuity, no impassable walls
+- terrain purity, flat spawn, chunk continuity, no impassable walls
 - throttle driving: distance, upright ride, ground clearance, no false crashes
 - reverse: capped speed, stable (no flip), no crash
-- drop test: lands upright and settles
-- flip test: upside-down car triggers crash detection after grace
-- pickups spawn in chunks; every DOM id referenced by JS exists in the HTML
-- fuel economy: tank burn rate, can cadence vs burn rate per gap, projected dry distance, idle vs throttle burn
-- 5 terrain seeds x 40s full throttle: must cover >4km, never flip or crash
+- drop / flip crash detection
+- pickup spawning and DOM id coverage
+- fuel economy (burn rate, can cadence, projected dry distance)
+- multi-seed full-throttle runs (>4km without flip/crash)
+
+## Deploy
+
+```bash
+npm run deploy:pages   # sync → Cloudflare Pages (turbo-hills)
+npm run cap:sync       # sync → Capacitor Android project
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
